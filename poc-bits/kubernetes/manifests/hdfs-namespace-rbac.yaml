@@ -1,0 +1,159 @@
+---
+# Big Data Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: big-data
+  labels:
+    name: big-data
+    phase: "4"
+
+---
+# HDFS Service Account
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hdfs
+  namespace: big-data
+  labels:
+    app: hdfs
+
+---
+# HDFS Cluster Role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: hdfs
+  labels:
+    app: hdfs
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods/log"]
+  verbs: ["get"]
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["get", "list", "watch"]
+
+---
+# HDFS Cluster Role Binding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: hdfs
+  labels:
+    app: hdfs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: hdfs
+subjects:
+- kind: ServiceAccount
+  name: hdfs
+  namespace: big-data
+
+---
+# Spark Service Account (for job submission)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spark
+  namespace: big-data
+  labels:
+    app: spark
+
+---
+# Spark Cluster Role (for job execution)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: spark
+  labels:
+    app: spark
+rules:
+- apiGroups: [""]
+  resources: ["pods", "pods/log"]
+  verbs: ["create", "delete", "deletecollection", "get", "list", "patch", "watch"]
+- apiGroups: [""]
+  resources: ["services"]
+  verbs: ["get", "list"]
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["create", "delete", "get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["configmaps"]
+  verbs: ["get", "list"]
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["get", "list"]
+
+---
+# Spark Cluster Role Binding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: spark
+  labels:
+    app: spark
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: spark
+subjects:
+- kind: ServiceAccount
+  name: spark
+  namespace: big-data
+
+---
+# HDFS Admin Service Account (for cleanup operations)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hdfs-admin
+  namespace: big-data
+  labels:
+    app: hdfs
+
+---
+# HDFS Admin Cluster Role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: hdfs-admin
+  labels:
+    app: hdfs
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "create", "delete", "watch"]
+- apiGroups: [""]
+  resources: ["pods/exec"]
+  verbs: ["create", "get"]
+- apiGroups: ["batch"]
+  resources: ["cronjobs", "jobs"]
+  verbs: ["get", "list", "create", "delete", "watch"]
+- apiGroups: [""]
+  resources: ["persistentvolumeclaims"]
+  verbs: ["get", "list"]
+
+---
+# HDFS Admin Cluster Role Binding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: hdfs-admin
+  labels:
+    app: hdfs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: hdfs-admin
+subjects:
+- kind: ServiceAccount
+  name: hdfs-admin
+  namespace: big-data

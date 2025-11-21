@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ssh:*)",
+      "Bash(/tmp/hdfs_upload_proxy.py)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

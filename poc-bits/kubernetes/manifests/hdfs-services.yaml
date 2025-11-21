@@ -1,0 +1,151 @@
+---
+# HDFS NameNode Service (Headless for StatefulSet)
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-namenode
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: namenode
+spec:
+  clusterIP: None
+  selector:
+    app: hdfs
+    component: namenode
+  ports:
+  - port: 8020
+    targetPort: 8020
+    name: hdfs
+    protocol: TCP
+  - port: 50070
+    targetPort: 50070
+    name: web
+    protocol: TCP
+  - port: 50470
+    targetPort: 50470
+    name: web-https
+    protocol: TCP
+
+---
+# HDFS NameNode Service (Cluster IP for internal access)
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-namenode-svc
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: namenode
+spec:
+  type: ClusterIP
+  selector:
+    app: hdfs
+    component: namenode
+  ports:
+  - port: 8020
+    targetPort: 8020
+    name: hdfs
+    protocol: TCP
+  - port: 50070
+    targetPort: 50070
+    name: web
+    protocol: TCP
+  - port: 50470
+    targetPort: 50470
+    name: web-https
+    protocol: TCP
+
+---
+# HDFS NameNode Web UI Service (NodePort for external access)
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-namenode-ui
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: namenode
+spec:
+  type: NodePort
+  selector:
+    app: hdfs
+    component: namenode
+  ports:
+  - port: 50070
+    targetPort: 50070
+    nodePort: 30070
+    name: web
+    protocol: TCP
+
+---
+# HDFS DataNode Service (Headless for StatefulSet)
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-datanode
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: datanode
+spec:
+  clusterIP: None
+  selector:
+    app: hdfs
+    component: datanode
+  ports:
+  - port: 50010
+    targetPort: 50010
+    name: hdfs
+    protocol: TCP
+  - port: 50075
+    targetPort: 50075
+    name: web
+    protocol: TCP
+  - port: 50475
+    targetPort: 50475
+    name: web-https
+    protocol: TCP
+
+---
+# HDFS DataNode Web UI Service (ClusterIP, can access via NodePort)
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-datanode-ui
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: datanode
+spec:
+  type: ClusterIP
+  selector:
+    app: hdfs
+    component: datanode
+  ports:
+  - port: 50075
+    targetPort: 50075
+    name: web
+    protocol: TCP
+
+---
+# HDFS WebHDFS Service (for external HDFS access)
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-webhdfs
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: webhdfs
+spec:
+  type: NodePort
+  selector:
+    app: hdfs
+    component: namenode
+  ports:
+  - port: 50075
+    targetPort: 50075
+    nodePort: 30075
+    name: webhdfs
+    protocol: TCP

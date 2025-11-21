@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Big Data Platform - POC BITS</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bigdata.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Header -->
+        <header class="bigdata-header">
+            <div class="header-left">
+                <h1><i class="fas fa-database"></i> Big Data Platform</h1>
+                <p class="subtitle">Hadoop HDFS + Spark Analytics</p>
+            </div>
+            <div class="header-right">
+                <div class="cluster-status" id="clusterStatus">
+                    <span class="status-indicator" id="statusIndicator"></span>
+                    <span id="statusText">Checking...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="bigdata-nav">
+            <ul class="nav-tabs">
+                <li class="nav-item active" data-tab="overview">
+                    <a href="#overview"><i class="fas fa-chart-pie"></i> Overview</a>
+                </li>
+                <li class="nav-item" data-tab="upload">
+                    <a href="#upload"><i class="fas fa-cloud-upload-alt"></i> Upload Files</a>
+                </li>
+                <li class="nav-item" data-tab="jobs">
+                    <a href="#jobs"><i class="fas fa-tasks"></i> Jobs</a>
+                </li>
+                <li class="nav-item" data-tab="files">
+                    <a href="#files"><i class="fas fa-folder"></i> File Browser</a>
+                </li>
+                <li class="nav-item" data-tab="monitoring">
+                    <a href="#monitoring"><i class="fas fa-tachometer-alt"></i> Monitoring</a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="bigdata-main">
+
+            <!-- OVERVIEW TAB -->
+            <section id="overview" class="tab-content active">
+                <div class="overview-grid">
+                    <!-- Cluster Status Card -->
+                    <div class="card cluster-card">
+                        <h3><i class="fas fa-server"></i> Cluster Status</h3>
+                        <div class="status-grid">
+                            <div class="stat-box">
+                                <div class="stat-value" id="totalCapacity">117.5 GB</div>
+                                <div class="stat-label">Total Capacity</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value" id="usedStorage">42.7 GB</div>
+                                <div class="stat-label">Used Storage</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value" id="availableStorage">74.8 GB</div>
+                                <div class="stat-label">Available</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value" id="datanodeCount">3</div>
+                                <div class="stat-label">DataNodes</div>
+                            </div>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="storageProgress" style="width: 36%">36%</div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Stats -->
+                    <div class="card stats-card">
+                        <h3><i class="fas fa-chart-bar"></i> Quick Stats</h3>
+                        <div class="stats-list">
+                            <div class="stat-item">
+                                <span class="stat-name">Active Jobs</span>
+                                <span class="stat-count" id="activeJobsCount">0</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-name">Completed Today</span>
+                                <span class="stat-count" id="completedTodayCount">0</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-name">Failed Jobs</span>
+                                <span class="stat-count" id="failedJobsCount">0</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-name">Files Uploaded</span>
+                                <span class="stat-count" id="uploadedFilesCount">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions -->
+                    <div class="card actions-card">
+                        <h3><i class="fas fa-bolt"></i> Quick Actions</h3>
+                        <div class="action-buttons">
+                            <button class="btn btn-primary" onclick="switchTab('upload')">
+                                <i class="fas fa-upload"></i> Upload File
+                            </button>
+                            <button class="btn btn-success" onclick="switchTab('jobs')">
+                                <i class="fas fa-plus"></i> Submit Job
+                            </button>
+                            <button class="btn btn-info" onclick="refreshClusterStatus()">
+                                <i class="fas fa-sync"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Recent Jobs -->
+                    <div class="card recent-jobs-card full-width">
+                        <h3><i class="fas fa-history"></i> Recent Jobs</h3>
+                        <div class="table-responsive">
+                            <table class="jobs-table">
+                                <thead>
+                                    <tr>
+                                        <th>Job ID</th>
+                                        <th>Type</th>
+                                        <th>Status</th>
+                                        <th>Created</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recentJobsTable">
+                                    <tr>
+                                        <td colspan="5" class="empty-message">No jobs yet</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- UPLOAD TAB -->
+            <section id="upload" class="tab-content">
+                <div class="upload-container">
+                    <div class="card upload-card">
+                        <h2><i class="fas fa-cloud-upload-alt"></i> Upload Files to HDFS</h2>
+
+                        <!-- Upload Area -->
+                        <div class="upload-area" id="uploadArea">
+                            <div class="upload-icon">
+                                <i class="fas fa-file-import"></i>
+                            </div>
+                            <h3>Drag files here or click to select</h3>
+                            <p>Supported formats: CSV, JSON, TXT, Parquet</p>
+                            <input type="file" id="fileInput" class="file-input" multiple>
+                        </div>
+
+                        <!-- Upload Options -->
+                        <div class="upload-options">
+                            <div class="form-group">
+                                <label for="jobIdInput">Job ID (optional):</label>
+                                <input type="text" id="jobIdInput" class="form-control" placeholder="Leave empty for auto-generated">
+                            </div>
+                            <div class="form-group">
+                                <label for="destinationInput">Destination Path:</label>
+                                <input type="text" id="destinationInput" class="form-control" value="/user/uploads" placeholder="/user/uploads">
+                            </div>
+                        </div>
+
+                        <!-- Upload Queue -->
+                        <div class="upload-queue" id="uploadQueue" style="display:none;">
+                            <h3>Upload Progress</h3>
+                            <div id="uploadItems"></div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="upload-actions">
+                            <button class="btn btn-primary" id="uploadBtn">
+                                <i class="fas fa-upload"></i> Upload Files
+                            </button>
+                            <button class="btn btn-secondary" onclick="clearUploadArea()">
+                                <i class="fas fa-times"></i> Clear
+                            </button>
+                        </div>
+
+                        <!-- Upload History -->
+                        <div class="upload-history">
+                            <h3><i class="fas fa-clock"></i> Recent Uploads</h3>
+                            <div id="uploadHistory" class="history-list">
+                                <p class="empty-message">No uploads yet</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- JOBS TAB -->
+            <section id="jobs" class="tab-content">
+                <div class="jobs-container">
+                    <!-- Job Submission -->
+                    <div class="card submission-card">
+                        <h2><i class="fas fa-plus-circle"></i> Submit New Job</h2>
+
+                        <!-- Job Type Selection -->
+                        <div class="job-type-selector">
+                            <button class="job-type-btn active" data-job-type="wordcount">
+                                <i class="fas fa-words"></i> WordCount
+                            </button>
+                            <button class="job-type-btn" data-job-type="etl">
+                                <i class="fas fa-exchange-alt"></i> ETL
+                            </button>
+                            <button class="job-type-btn" data-job-type="analysis">
+                                <i class="fas fa-chart-line"></i> Analysis
+                            </button>
+                        </div>
+
+                        <!-- WordCount Form -->
+                        <form id="wordcountForm" class="job-form active">
+                            <div class="form-group">
+                                <label for="wcInputFile">Input File:</label>
+                                <input type="text" id="wcInputFile" class="form-control" placeholder="/user/uploads/document.txt" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="wcJobName">Job Name (optional):</label>
+                                <input type="text" id="wcJobName" class="form-control" placeholder="My WordCount Job">
+                            </div>
+                            <div class="form-group">
+                                <label for="wcOutputFormat">Output Format:</label>
+                                <select id="wcOutputFormat" class="form-control">
+                                    <option value="csv">CSV</option>
+                                    <option value="json">JSON</option>
+                                    <option value="parquet">Parquet</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-rocket"></i> Submit WordCount Job
+                            </button>
+                        </form>
+
+                        <!-- ETL Form -->
+                        <form id="etlForm" class="job-form">
+                            <div class="form-group">
+                                <label for="etlInputFile">Input File:</label>
+                                <input type="text" id="etlInputFile" class="form-control" placeholder="/user/uploads/data.csv" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="etlJobName">Job Name (optional):</label>
+                                <input type="text" id="etlJobName" class="form-control" placeholder="My ETL Job">
+                            </div>
+                            <div class="form-group">
+                                <label for="etlTransformations">Transformations (JSON):</label>
+                                <textarea id="etlTransformations" class="form-control" rows="6" placeholder='{"filter": {"column": "age", "operator": ">", "value": 18}, "select": ["id", "name", "email"]}'></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="etlOutputFormat">Output Format:</label>
+                                <select id="etlOutputFormat" class="form-control">
+                                    <option value="parquet">Parquet</option>
+                                    <option value="csv">CSV</option>
+                                    <option value="json">JSON</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-rocket"></i> Submit ETL Job
+                            </button>
+                        </form>
+
+                        <!-- Analysis Form -->
+                        <form id="analysisForm" class="job-form">
+                            <div class="form-group">
+                                <label for="anInputFile">Input File:</label>
+                                <input type="text" id="anInputFile" class="form-control" placeholder="/user/uploads/data.csv" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="anJobName">Job Name (optional):</label>
+                                <input type="text" id="anJobName" class="form-control" placeholder="My Analysis Job">
+                            </div>
+                            <div class="form-group">
+                                <label for="anAnalysisType">Analysis Type:</label>
+                                <select id="anAnalysisType" class="form-control">
+                                    <option value="descriptive">Descriptive Statistics</option>
+                                    <option value="correlation">Correlation Analysis</option>
+                                    <option value="clustering">Clustering</option>
+                                    <option value="outlier">Outlier Detection</option>
+                                    <option value="distribution">Distribution Analysis</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="anParameters">Parameters (JSON):</label>
+                                <textarea id="anParameters" class="form-control" rows="6" placeholder='{"columns": ["age", "income", "score"], "percentiles": [25, 50, 75]}'></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="anOutputFormat">Output Format:</label>
+                                <select id="anOutputFormat" class="form-control">
+                                    <option value="json">JSON</option>
+                                    <option value="csv">CSV</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-rocket"></i> Submit Analysis Job
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Jobs List -->
+                    <div class="card jobs-list-card">
+                        <h2><i class="fas fa-list"></i> Job Queue</h2>
+                        <div class="jobs-filter">
+                            <button class="filter-btn active" data-filter="all">All</button>
+                            <button class="filter-btn" data-filter="pending">Pending</button>
+                            <button class="filter-btn" data-filter="running">Running</button>
+                            <button class="filter-btn" data-filter="completed">Completed</button>
+                            <button class="filter-btn" data-filter="failed">Failed</button>
+                        </div>
+                        <div class="jobs-list" id="jobsList">
+                            <p class="empty-message">No jobs submitted yet</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FILE BROWSER TAB -->
+            <section id="files" class="tab-content">
+                <div class="files-container">
+                    <div class="card files-card">
+                        <h2><i class="fas fa-folder-open"></i> HDFS File Browser</h2>
+
+                        <!-- Path Navigation -->
+                        <div class="path-nav">
+                            <input type="text" id="pathInput" class="form-control" value="/user/uploads" placeholder="/path/to/directory">
+                            <button class="btn btn-primary" onclick="browsePath()">
+                                <i class="fas fa-folder"></i> Browse
+                            </button>
+                            <button class="btn btn-secondary" onclick="refreshFileBrowser()">
+                                <i class="fas fa-sync"></i> Refresh
+                            </button>
+                        </div>
+
+                        <!-- Files Table -->
+                        <div class="table-responsive">
+                            <table class="files-table">
+                                <thead>
+                                    <tr>
+                                        <th width="40">Type</th>
+                                        <th>Name</th>
+                                        <th>Size</th>
+                                        <th>Modified</th>
+                                        <th width="150">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="filesTable">
+                                    <tr>
+                                        <td colspan="5" class="empty-message">Click Browse to view files</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Breadcrumb Navigation -->
+                        <div class="breadcrumb" id="breadcrumb"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MONITORING TAB -->
+            <section id="monitoring" class="tab-content">
+                <div class="monitoring-container">
+                    <!-- System Metrics -->
+                    <div class="card metrics-card">
+                        <h2><i class="fas fa-chart-line"></i> System Metrics</h2>
+                        <div class="metrics-grid">
+                            <div class="metric-box">
+                                <canvas id="storageChart"></canvas>
+                                <h4>Storage Usage</h4>
+                            </div>
+                            <div class="metric-box">
+                                <canvas id="jobsChart"></canvas>
+                                <h4>Job Status Distribution</h4>
+                            </div>
+                            <div class="metric-box">
+                                <canvas id="datanodesChart"></canvas>
+                                <h4>DataNode Status</h4>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Real-time Logs -->
+                    <div class="card logs-card">
+                        <h2><i class="fas fa-terminal"></i> Real-time Logs</h2>
+                        <div class="log-controls">
+                            <button class="btn btn-sm btn-primary" onclick="clearLogs()">
+                                <i class="fas fa-trash"></i> Clear
+                            </button>
+                            <button class="btn btn-sm btn-secondary" id="autoScrollBtn" onclick="toggleAutoScroll()">
+                                <i class="fas fa-arrow-down"></i> Auto-scroll: ON
+                            </button>
+                        </div>
+                        <div class="log-viewer" id="logViewer">
+                            <p class="log-entry log-info">[INFO] Monitoring system initialized</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Modal for Job Details -->
+    <div class="modal" id="jobDetailsModal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal('jobDetailsModal')">&times;</button>
+            <h2>Job Details</h2>
+            <div class="job-details" id="jobDetails"></div>
+            <div class="modal-actions">
+                <button class="btn btn-danger" id="cancelJobBtn" onclick="cancelCurrentJob()">
+                    <i class="fas fa-stop"></i> Cancel Job
+                </button>
+                <button class="btn btn-primary" id="viewLogsBtn" onclick="viewJobLogs()">
+                    <i class="fas fa-terminal"></i> View Logs
+                </button>
+                <button class="btn btn-secondary" onclick="closeModal('jobDetailsModal')">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="{{ url_for('static', filename='js/api-client.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/bigdata-dashboard.js') }}"></script>
+</body>
+</html>

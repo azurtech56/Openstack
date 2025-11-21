@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portail OpenStack - Gestion de VMs</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px 0;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+        .template-card {
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .template-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+        }
+        .template-card.selected {
+            border-color: #667eea;
+            background-color: #f8f9ff;
+        }
+        .template-icon {
+            font-size: 3rem;
+            color: #667eea;
+        }
+        .vm-status {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .status-active {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .status-creating {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .status-error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .status-deleted {
+            background-color: #d6d8db;
+            color: #383d41;
+        }
+        .btn-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+        }
+        .btn-gradient:hover {
+            background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+            color: white;
+        }
+        .alert-dismissible {
+            border-radius: 10px;
+        }
+        .vm-table {
+            background: white;
+            border-radius: 10px;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="text-center mb-4">
+            <h1 class="text-white mb-2">
+                <i class="bi bi-cloud-fill"></i> Portail OpenStack
+            </h1>
+            <p class="text-white-50">Créez et gérez vos machines virtuelles en quelques clics</p>
+        </div>
+
+        <div id="alertContainer"></div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0"><i class="bi bi-plus-circle"></i> Créer une nouvelle VM</h3>
+            </div>
+            <div class="card-body">
+                <form id="vmCreateForm">
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Nom d'utilisateur</label>
+                            <input type="text" class="form-control" id="username" name="username" required
+                                   placeholder="Votre nom d'utilisateur" pattern="[a-z_][a-z0-9_-]*">
+                            <small class="text-muted">Lettres minuscules, chiffres, tirets</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Nom de la VM</label>
+                            <input type="text" class="form-control" id="vm_name" name="vm_name" required
+                                   placeholder="ma-vm-web" pattern="[a-zA-Z0-9_-]+">
+                            <small class="text-muted">Lettres, chiffres, tirets</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">Mot de passe VM</label>
+                            <input type="password" class="form-control" id="vm_password" name="vm_password" required
+                                   placeholder="Mot de passe" minlength="8">
+                            <small class="text-muted">Minimum 8 caractères</small>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">Choisissez un template</label>
+                        <div class="row" id="templatesContainer">
+                            <div class="loading">
+                                <div class="spinner-border text-primary" role="status">
+                                    <span class="visually-hidden">Chargement...</span>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="template" name="template" required>
+                    </div>
+
+                    <div class="text-center">
+                        <button type="submit" class="btn btn-gradient btn-lg px-5">
+                            <i class="bi bi-rocket-takeoff"></i> Créer la VM
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="mb-0"><i class="bi bi-server"></i> Mes VMs</h3>
+                <button class="btn btn-light btn-sm" onclick="loadVMs()">
+                    <i class="bi bi-arrow-clockwise"></i> Actualiser
+                </button>
+            </div>
+            <div class="card-body">
+                <div id="vmsLoading" class="loading">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Chargement...</span>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover vm-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Nom VM</th>
+                                <th>Utilisateur</th>
+                                <th>Template</th>
+                                <th>Status</th>
+                                <th>Adresse IP</th>
+                                <th>Créée le</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="vmsTableBody">
+                            <tr>
+                                <td colspan="7" class="text-center text-muted">Aucune VM</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = '/api';
+        let selectedTemplate = null;
+
+        function showAlert(message, type = 'success') {
+            const alertHtml = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-triangle'}"></i>
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            document.getElementById('alertContainer').innerHTML = alertHtml;
+            setTimeout(() => {
+                const alert = document.querySelector('.alert');
+                if (alert) alert.remove();
+            }, 5000);
+        }
+
+        function getStatusClass(status) {
+            const statusMap = {
+                'active': 'status-active',
+                'creating': 'status-creating',
+                'pending': 'status-creating',
+                'error': 'status-error',
+                'deleted': 'status-deleted'
+            };
+            return statusMap[status] || 'status-creating';
+        }
+
+        function getStatusText(status) {
+            const textMap = {
+                'active': 'Active',
+                'creating': 'Création',
+                'pending': 'En attente',
+                'error': 'Erreur',
+                'deleted': 'Supprimée'
+            };
+            return textMap[status] || status;
+        }
+
+        async function loadTemplates() {
+            const container = document.getElementById('templatesContainer');
+            container.querySelector('.loading').style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_BASE}/templates`);
+                const templates = await response.json();
+
+                const templateIcons = {
+                    'small': 'laptop',
+                    'medium': 'server',
+                    'large': 'hdd-stack'
+                };
+
+                let html = '';
+                for (const [key, spec] of Object.entries(templates)) {
+                    html += `
+                        <div class="col-md-4 mb-3">
+                            <div class="card template-card h-100" onclick="selectTemplate('${key}')">
+                                <div class="card-body text-center">
+                                    <i class="bi bi-${templateIcons[key]} template-icon"></i>
+                                    <h5 class="card-title mt-3 text-uppercase">${key}</h5>
+                                    <ul class="list-unstyled mt-3">
+                                        <li><strong>${spec.vcpu}</strong> vCPU</li>
+                                        <li><strong>${spec.ram}</strong> RAM</li>
+                                        <li><strong>${spec.disk}</strong> Disque</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                container.innerHTML = html;
+            } catch (error) {
+                container.innerHTML = '<div class="col-12"><div class="alert alert-danger">Erreur de chargement des templates</div></div>';
+            }
+        }
+
+        function selectTemplate(template) {
+            selectedTemplate = template;
+            document.getElementById('template').value = template;
+
+            document.querySelectorAll('.template-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            event.currentTarget.classList.add('selected');
+        }
+
+        async function loadVMs() {
+            const tbody = document.getElementById('vmsTableBody');
+            const loading = document.getElementById('vmsLoading');
+            loading.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_BASE}/vm/list`);
+                const vms = await response.json();
+
+                if (vms.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Aucune VM</td></tr>';
+                } else {
+                    let html = '';
+                    vms.forEach(vm => {
+                        const createdDate = new Date(vm.created_at).toLocaleString('fr-FR');
+                        const statusClass = getStatusClass(vm.status);
+                        const statusText = getStatusText(vm.status);
+
+                        html += `
+                            <tr>
+                                <td><strong>${vm.vm_name}</strong></td>
+                                <td>${vm.username}</td>
+                                <td><span class="badge bg-secondary">${vm.template}</span></td>
+                                <td><span class="vm-status ${statusClass}">${statusText}</span></td>
+                                <td>${vm.ip_address || '<span class="text-muted">-</span>'}</td>
+                                <td>${createdDate}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteVM(${vm.id}, '${vm.vm_name}')">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                }
+            } catch (error) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Erreur de chargement</td></tr>';
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        async function deleteVM(id, name) {
+            if (!confirm(`Êtes-vous sûr de vouloir supprimer la VM "${name}" ?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/vm/${id}`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    showAlert(`VM "${name}" supprimée avec succès`, 'success');
+                    loadVMs();
+                } else {
+                    showAlert(`Erreur: ${result.error}`, 'danger');
+                }
+            } catch (error) {
+                showAlert('Erreur lors de la suppression', 'danger');
+            }
+        }
+
+        document.getElementById('vmCreateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            if (!selectedTemplate) {
+                showAlert('Veuillez sélectionner un template', 'warning');
+                return;
+            }
+
+            const formData = {
+                username: document.getElementById('username').value,
+                vm_name: document.getElementById('vm_name').value,
+                vm_password: document.getElementById('vm_password').value,
+                template: selectedTemplate
+            };
+
+            try {
+                const response = await fetch(`${API_BASE}/vm/create`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showAlert(result.message, 'success');
+                    document.getElementById('vmCreateForm').reset();
+                    selectedTemplate = null;
+                    document.querySelectorAll('.template-card').forEach(card => {
+                        card.classList.remove('selected');
+                    });
+                    setTimeout(() => loadVMs(), 2000);
+                } else {
+                    showAlert(`Erreur: ${result.error}`, 'danger');
+                }
+            } catch (error) {
+                showAlert('Erreur lors de la création de la VM', 'danger');
+            }
+        });
+
+        loadTemplates();
+        loadVMs();
+        setInterval(loadVMs, 10000);
+    </script>
+</body>
+</html>

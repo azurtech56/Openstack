@@ -1,0 +1,189 @@
+---
+# Minimal HDFS Deployment - FIXED VERSION
+# Uses emptyDir (ephemeral storage) instead of PVC
+# Uses pre-built Hadoop image with embedded config
+# Fixed: Disabled hostname verification and reverse DNS lookup
+# IP-based communication for DataNode block transfers
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: big-data
+
+---
+# HDFS NameNode
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hdfs-namenode
+  namespace: big-data
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hdfs-namenode
+  template:
+    metadata:
+      labels:
+        app: hdfs-namenode
+    spec:
+      hostname: hdfs-namenode
+      containers:
+      - name: namenode
+        image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8020
+        - containerPort: 50070
+        env:
+        - name: CLUSTER_NAME
+          value: "hdfs-cluster"
+        - name: CORE_CONF_fs_defaultFS
+          value: "hdfs://hdfs-namenode:8020"
+        - name: HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check
+          value: "false"
+        - name: HDFS_CONF_dfs_client_use_datanode_hostname
+          value: "false"
+        - name: HDFS_CONF_hadoop_security_group_mapping_provider_configured
+          value: "false"
+        volumeMounts:
+        - name: namenode-data
+          mountPath: /hadoop/dfs/name
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 1Gi
+      volumes:
+      - name: namenode-data
+        emptyDir: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-namenode
+  namespace: big-data
+spec:
+  type: ClusterIP
+  selector:
+    app: hdfs-namenode
+  ports:
+  - name: rpc
+    port: 8020
+    targetPort: 8020
+  - name: web
+    port: 50070
+    targetPort: 50070
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-namenode-ui
+  namespace: big-data
+spec:
+  type: NodePort
+  selector:
+    app: hdfs-namenode
+  ports:
+  - name: web
+    port: 50070
+    targetPort: 50070
+    nodePort: 30070
+
+---
+# HDFS DataNode
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hdfs-datanode
+  namespace: big-data
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: hdfs-datanode
+  template:
+    metadata:
+      labels:
+        app: hdfs-datanode
+    spec:
+      dnsPolicy: ClusterFirst
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - hdfs-datanode
+              topologyKey: kubernetes.io/hostname
+      containers:
+      - name: datanode
+        image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 50010
+        - containerPort: 50075
+        - containerPort: 9866
+        - containerPort: 9867
+        - containerPort: 9864
+        env:
+        - name: CLUSTER_NAME
+          value: "hdfs-cluster"
+        - name: CORE_CONF_fs_defaultFS
+          value: "hdfs://hdfs-namenode:8020"
+        - name: HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check
+          value: "false"
+        - name: HDFS_CONF_dfs_datanode_use_datanode_hostname
+          value: "false"
+        - name: HDFS_CONF_dfs_client_use_datanode_hostname
+          value: "false"
+        - name: HDFS_CONF_dfs_datanode_socket_write_buffer_size
+          value: "262144"
+        volumeMounts:
+        - name: datanode-data
+          mountPath: /hadoop/dfs/data
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            cpu: 250m
+            memory: 512Mi
+      volumes:
+      - name: datanode-data
+        emptyDir: {}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hdfs-datanode
+  namespace: big-data
+spec:
+  type: ClusterIP
+  selector:
+    app: hdfs-datanode
+  ports:
+  - name: data
+    port: 50010
+    targetPort: 50010
+  - name: ipc
+    port: 9867
+    targetPort: 9867
+  - name: web
+    port: 50075
+    targetPort: 50075
+  - name: transfer
+    port: 9866
+    targetPort: 9866
+  - name: http
+    port: 9864
+    targetPort: 9864

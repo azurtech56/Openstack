@@ -1,0 +1,108 @@
+<!-- Database Tab Content -->
+<div id="databaseTab" class="tab-content">
+    <div class="database-container">
+        <!-- Header -->
+        <div class="section-header">
+            <h1>Database Provisioning</h1>
+            <p class="subtitle">Deploy and manage MariaDB and PostgreSQL databases on Kubernetes</p>
+        </div>
+
+        <!-- Notification Container -->
+        <div id="notificationContainer"></div>
+
+        <!-- Create Database Form -->
+        <div class="create-database-form">
+            <h2>Create New Database</h2>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="dbType">Database Type *</label>
+                    <select id="dbType" required>
+                        <option value="mariadb">MariaDB</option>
+                        <option value="postgresql">PostgreSQL</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="dbName">Database Name *</label>
+                    <input type="text" id="dbName" placeholder="e.g., myapp" required>
+                </div>
+                <div class="form-group">
+                    <label for="dbPort">Port (Optional)</label>
+                    <input type="number" id="dbPort" placeholder="Default: 3306/5432">
+                </div>
+            </div>
+            <div class="form-actions">
+                <button data-action="create-database" class="btn btn-primary">
+                    <span class="btn-text">Create Database</span>
+                </button>
+                <span class="form-help">This will deploy on Kubernetes and be ready in 10-30 seconds</span>
+            </div>
+        </div>
+
+        <!-- Database List -->
+        <div class="database-list-section">
+            <h2>Active Databases</h2>
+            <div id="databaseList" class="database-list"></div>
+        </div>
+    </div>
+
+    <!-- Details Modal -->
+    <div id="detailsModal" class="modal">
+        <div class="modal-content" id="modalContent">
+            <!-- Details will be inserted here -->
+        </div>
+    </div>
+</div>
+
+<!-- Styles -->
+<style>
+    .tab-content {
+        display: none;
+    }
+
+    .tab-content.active {
+        display: block;
+    }
+
+    .section-header {
+        margin-bottom: 30px;
+        border-bottom: 2px solid #e0e0e0;
+        padding-bottom: 15px;
+    }
+
+    .section-header h1 {
+        margin: 0 0 5px 0;
+        color: #333;
+        font-size: 28px;
+    }
+
+    .subtitle {
+        color: #666;
+        margin: 0;
+        font-size: 14px;
+    }
+
+    .database-list-section h2 {
+        color: #333;
+        font-size: 20px;
+        margin-top: 30px;
+        margin-bottom: 20px;
+    }
+
+    .form-help {
+        align-self: center;
+        color: #999;
+        font-size: 13px;
+        margin-left: 10px;
+    }
+
+    @media (max-width: 768px) {
+        .form-actions {
+            flex-direction: column;
+        }
+
+        .form-help {
+            margin-left: 0;
+            margin-top: 10px;
+        }
+    }
+</style>

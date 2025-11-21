@@ -1,0 +1,365 @@
+---
+# HDFS NameNode StatefulSet
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hdfs-namenode
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: namenode
+spec:
+  serviceName: hdfs-namenode
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hdfs
+      component: namenode
+  template:
+    metadata:
+      labels:
+        app: hdfs
+        component: namenode
+    spec:
+      serviceAccountName: hdfs
+      terminationGracePeriodSeconds: 30
+      containers:
+      # NameNode Container
+      - name: namenode
+        image: uhopper/hadoop-namenode:2.10.1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8020
+          name: hdfs
+          protocol: TCP
+        - containerPort: 50070
+          name: web
+          protocol: TCP
+        - containerPort: 50470
+          name: web-https
+          protocol: TCP
+        env:
+        - name: HDFS_NAMENODE_USER
+          value: "hadoop"
+        - name: HDFS_DATANODE_USER
+          value: "hadoop"
+        - name: HDFS_SECONDARYNAMENODE_USER
+          value: "hadoop"
+        - name: YARN_RESOURCEMANAGER_USER
+          value: "hadoop"
+        - name: YARN_NODEMANAGER_USER
+          value: "hadoop"
+        - name: JAVA_HOME
+          value: "/usr/lib/jvm/java-11-openjdk-amd64"
+        command:
+        - /bin/bash
+        - -c
+        - |
+          set -e
+
+          # Initialize directories
+          mkdir -p /var/hadoop /var/namenode
+
+          # Copy configuration
+          cp /etc/hadoop-config/core-site.xml /etc/hadoop/conf/
+          cp /etc/hadoop-config/hdfs-site.xml /etc/hadoop/conf/
+          cp /etc/hadoop-config/mapred-site.xml /etc/hadoop/conf/
+          cp /etc/hadoop-config/yarn-site.xml /etc/hadoop/conf/
+
+          # Format NameNode if needed
+          if [ ! -f /var/namenode/current/VERSION ]; then
+            echo "Formatting NameNode..."
+            /opt/hadoop/bin/hdfs namenode -format -force -clusterid HDFSCluster
+          else
+            echo "NameNode already formatted"
+          fi
+
+          # Start NameNode
+          echo "Starting NameNode..."
+          /opt/hadoop/bin/hdfs namenode
+        volumeMounts:
+        - name: namenode-storage
+          mountPath: /var/namenode
+        - name: hadoop-tmp
+          mountPath: /var/hadoop
+        - name: hdfs-config
+          mountPath: /etc/hadoop-config
+          readOnly: true
+        resources:
+          requests:
+            cpu: 200m
+            memory: 512Mi
+          limits:
+            cpu: 500m
+            memory: 1Gi
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 50070
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          tcpSocket:
+            port: 8020
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: hdfs-config
+        configMap:
+          name: hdfs-config
+      - name: hadoop-tmp
+        emptyDir:
+          sizeLimit: 5Gi
+  volumeClaimTemplates:
+  - metadata:
+      name: namenode-storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: standard
+      resources:
+        requests:
+          storage: 5Gi
+
+---
+# HDFS DataNode StatefulSet
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: hdfs-datanode
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: datanode
+spec:
+  serviceName: hdfs-datanode
+  replicas: 3
+  selector:
+    matchLabels:
+      app: hdfs
+      component: datanode
+  template:
+    metadata:
+      labels:
+        app: hdfs
+        component: datanode
+    spec:
+      serviceAccountName: hdfs
+      terminationGracePeriodSeconds: 30
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - hdfs
+                - key: component
+                  operator: In
+                  values:
+                  - datanode
+              topologyKey: kubernetes.io/hostname
+      containers:
+      # DataNode Container
+      - name: datanode
+        image: uhopper/hadoop-datanode:2.10.1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 50010
+          name: hdfs
+          protocol: TCP
+        - containerPort: 50075
+          name: web
+          protocol: TCP
+        - containerPort: 50475
+          name: web-https
+          protocol: TCP
+        env:
+        - name: HDFS_NAMENODE_USER
+          value: "hadoop"
+        - name: HDFS_DATANODE_USER
+          value: "hadoop"
+        - name: HDFS_SECONDARYNAMENODE_USER
+          value: "hadoop"
+        - name: YARN_RESOURCEMANAGER_USER
+          value: "hadoop"
+        - name: YARN_NODEMANAGER_USER
+          value: "hadoop"
+        - name: JAVA_HOME
+          value: "/usr/lib/jvm/java-11-openjdk-amd64"
+        - name: NAMENODE_HOSTNAME
+          value: "hdfs-namenode-0.hdfs-namenode"
+        command:
+        - /bin/bash
+        - -c
+        - |
+          set -e
+
+          # Initialize directories
+          mkdir -p /var/hadoop /var/datanode
+
+          # Copy configuration
+          cp /etc/hadoop-config/core-site.xml /etc/hadoop/conf/
+          cp /etc/hadoop-config/hdfs-site.xml /etc/hadoop/conf/
+          cp /etc/hadoop-config/mapred-site.xml /etc/hadoop/conf/
+          cp /etc/hadoop-config/yarn-site.xml /etc/hadoop/conf/
+
+          # Wait for NameNode to be ready
+          echo "Waiting for NameNode to be ready..."
+          until /opt/hadoop/bin/hdfs dfsadmin -fs hdfs://hdfs-namenode-0.hdfs-namenode:8020 -report >/dev/null 2>&1; do
+            echo "NameNode not ready, waiting..."
+            sleep 5
+          done
+
+          echo "NameNode is ready, starting DataNode..."
+
+          # Start DataNode
+          /opt/hadoop/bin/hdfs datanode
+        volumeMounts:
+        - name: datanode-storage
+          mountPath: /var/datanode
+        - name: hadoop-tmp
+          mountPath: /var/hadoop
+        - name: hdfs-config
+          mountPath: /etc/hadoop-config
+          readOnly: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 250m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /
+            port: 50075
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          tcpSocket:
+            port: 50010
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: hdfs-config
+        configMap:
+          name: hdfs-config
+      - name: hadoop-tmp
+        emptyDir:
+          sizeLimit: 5Gi
+  volumeClaimTemplates:
+  - metadata:
+      name: datanode-storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: standard
+      resources:
+        requests:
+          storage: 10Gi
+
+---
+# HDFS Initialization Job (runs after StatefulSet is ready)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hdfs-init
+  namespace: big-data
+  labels:
+    app: hdfs
+    component: init
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      serviceAccountName: hdfs
+      restartPolicy: OnFailure
+      containers:
+      - name: init
+        image: uhopper/hadoop-namenode:2.10.1
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: HDFS_NAMENODE_USER
+          value: "hadoop"
+        - name: HDFS_DATANODE_USER
+          value: "hadoop"
+        - name: JAVA_HOME
+          value: "/usr/lib/jvm/java-11-openjdk-amd64"
+        command:
+        - /bin/bash
+        - -c
+        - |
+          set -e
+
+          NAMENODE="hdfs-namenode-0.hdfs-namenode:8020"
+
+          echo "[$(date)] Waiting for HDFS cluster to be fully ready..."
+
+          # Wait for NameNode
+          for i in {1..120}; do
+            if timeout 5 /opt/hadoop/bin/hdfs dfsadmin -fs hdfs://${NAMENODE} -report >/dev/null 2>&1; then
+              echo "[$(date)] NameNode is ready"
+              break
+            fi
+            echo "[$(date)] Waiting for NameNode... ($i/120)"
+            sleep 2
+          done
+
+          # Wait for DataNodes to report (at least 2)
+          echo "[$(date)] Waiting for DataNodes to register..."
+          for i in {1..60}; do
+            DATANODES=$(/opt/hadoop/bin/hdfs dfsadmin -fs hdfs://${NAMENODE} -report | grep -c "Live datanodes" || echo "0")
+            if [ "$DATANODES" != "0" ]; then
+              echo "[$(date)] DataNodes are reporting"
+              break
+            fi
+            echo "[$(date)] Waiting for DataNodes... ($i/60)"
+            sleep 2
+          done
+
+          # Exit safe mode
+          echo "[$(date)] Exiting NameNode safe mode..."
+          /opt/hadoop/bin/hdfs dfsadmin -fs hdfs://${NAMENODE} -safemode leave || true
+
+          # Create directory structure
+          echo "[$(date)] Creating HDFS directory structure..."
+
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /user/uploads && echo "✓ Created /user/uploads"
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /user/results && echo "✓ Created /user/results"
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /jobs && echo "✓ Created /jobs"
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /tmp && echo "✓ Created /tmp"
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /spark-jobs && echo "✓ Created /spark-jobs"
+
+          # Set permissions
+          echo "[$(date)] Setting permissions..."
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 755 /user
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 755 /user/uploads
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 755 /user/results
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 777 /tmp
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 755 /spark-jobs
+
+          echo "[$(date)] HDFS directory structure initialized successfully"
+
+          # List created directories
+          echo ""
+          echo "[$(date)] HDFS Directory structure:"
+          /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -ls /
+
+          echo "[$(date)] Initialization complete!"
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+          limits:
+            cpu: 500m
+            memory: 1Gi

@@ -1,0 +1,430 @@
+---
+# HDFS Configuration ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hdfs-config
+  namespace: big-data
+  labels:
+    app: hdfs
+data:
+  # core-site.xml - Hadoop core configuration
+  core-site.xml: |
+    <?xml version="1.0" encoding="UTF-8"?>
+    <configuration>
+      <!-- HDFS NameNode address -->
+      <property>
+        <name>fs.defaultFS</name>
+        <value>hdfs://hdfs-namenode-0.hdfs-namenode:8020</value>
+      </property>
+
+      <!-- Temporary directory -->
+      <property>
+        <name>hadoop.tmp.dir</name>
+        <value>/var/hadoop</value>
+      </property>
+
+      <!-- HTTP static user -->
+      <property>
+        <name>hadoop.http.staticuser.user</name>
+        <value>hadoop</value>
+      </property>
+
+      <!-- Hadoop proxyuser settings -->
+      <property>
+        <name>hadoop.proxyuser.hadoop.hosts</name>
+        <value>*</value>
+      </property>
+      <property>
+        <name>hadoop.proxyuser.hadoop.groups</name>
+        <value>*</value>
+      </property>
+    </configuration>
+
+  # hdfs-site.xml - HDFS specific configuration
+  hdfs-site.xml: |
+    <?xml version="1.0" encoding="UTF-8"?>
+    <configuration>
+      <!-- NameNode -->
+      <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>/var/namenode</value>
+      </property>
+
+      <!-- DataNode -->
+      <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>/var/datanode</value>
+      </property>
+
+      <!-- Replication factor -->
+      <property>
+        <name>dfs.replication</name>
+        <value>3</value>
+      </property>
+
+      <!-- Block size -->
+      <property>
+        <name>dfs.blocksize</name>
+        <value>134217728</value>
+      </property>
+
+      <!-- NameNode handlers -->
+      <property>
+        <name>dfs.namenode.handler.count</name>
+        <value>100</value>
+      </property>
+
+      <!-- DataNode handlers -->
+      <property>
+        <name>dfs.datanode.handler.count</name>
+        <value>10</value>
+      </property>
+
+      <!-- SafeMode settings -->
+      <property>
+        <name>dfs.namenode.safemode.threshold-pct</name>
+        <value>0.999f</value>
+      </property>
+
+      <!-- Enable WebHDFS -->
+      <property>
+        <name>dfs.webhdfs.enabled</name>
+        <value>true</value>
+      </property>
+
+      <!-- NameNode HTTP port -->
+      <property>
+        <name>dfs.namenode.http-address</name>
+        <value>0.0.0.0:50070</value>
+      </property>
+
+      <!-- NameNode HTTPS port -->
+      <property>
+        <name>dfs.namenode.https-address</name>
+        <value>0.0.0.0:50470</value>
+      </property>
+
+      <!-- DataNode HTTP port -->
+      <property>
+        <name>dfs.datanode.http.address</name>
+        <value>0.0.0.0:50075</value>
+      </property>
+
+      <!-- DataNode HTTPS port -->
+      <property>
+        <name>dfs.datanode.https.address</name>
+        <value>0.0.0.0:50475</value>
+      </property>
+
+      <!-- Secondary NameNode HTTP port -->
+      <property>
+        <name>dfs.secondary.http.address</name>
+        <value>0.0.0.0:50090</value>
+      </property>
+
+      <!-- Permissions -->
+      <property>
+        <name>dfs.permissions.enabled</name>
+        <value>false</value>
+      </property>
+
+      <!-- Rack awareness (disabled for single-cluster) -->
+      <property>
+        <name>net.topology.script.file.name</name>
+        <value></value>
+      </property>
+
+      <!-- DataNode socket send buffer size -->
+      <property>
+        <name>dfs.datanode.socket.write.buffer.size</name>
+        <value>4096</value>
+      </property>
+    </configuration>
+
+  # mapred-site.xml - MapReduce configuration
+  mapred-site.xml: |
+    <?xml version="1.0"?>
+    <configuration>
+      <property>
+        <name>mapreduce.framework.name</name>
+        <value>yarn</value>
+      </property>
+      <property>
+        <name>mapreduce.jobhistory.address</name>
+        <value>0.0.0.0:10020</value>
+      </property>
+      <property>
+        <name>mapreduce.jobhistory.webapp.address</name>
+        <value>0.0.0.0:19888</value>
+      </property>
+    </configuration>
+
+  # yarn-site.xml - YARN configuration (optional, for future MapReduce support)
+  yarn-site.xml: |
+    <?xml version="1.0"?>
+    <configuration>
+      <property>
+        <name>yarn.resourcemanager.hostname</name>
+        <value>hdfs-namenode-0.hdfs-namenode</value>
+      </property>
+      <property>
+        <name>yarn.nodemanager.aux-services</name>
+        <value>mapreduce_shuffle</value>
+      </property>
+    </configuration>
+
+---
+# HDFS Initialization Script ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hdfs-init-scripts
+  namespace: big-data
+  labels:
+    app: hdfs
+data:
+  # Format NameNode script
+  format-namenode.sh: |
+    #!/bin/bash
+    set -e
+
+    echo "[$(date)] Starting NameNode initialization..."
+
+    # Check if namenode already formatted
+    if [ ! -f /var/namenode/current/VERSION ]; then
+      echo "[$(date)] Formatting NameNode..."
+      /opt/hadoop/bin/hdfs namenode -format -force -clusterid HDFSCluster
+      echo "[$(date)] NameNode formatted successfully"
+    else
+      echo "[$(date)] NameNode already formatted, skipping format"
+    fi
+
+    # Wait a bit before starting
+    sleep 2
+
+    echo "[$(date)] Initialization complete"
+
+  # Initialize HDFS directories
+  init-hdfs-dirs.sh: |
+    #!/bin/bash
+    set -e
+
+    HDFS_USER=hadoop
+    NAMENODE="hdfs-namenode-0.hdfs-namenode:8020"
+
+    echo "[$(date)] Initializing HDFS directory structure..."
+
+    # Wait for NameNode to be ready
+    for i in {1..60}; do
+      if timeout 5 /opt/hadoop/bin/hdfs dfsadmin -fs hdfs://${NAMENODE} -report >/dev/null 2>&1; then
+        echo "[$(date)] NameNode is ready"
+        break
+      fi
+      echo "[$(date)] Waiting for NameNode... ($i/60)"
+      sleep 2
+    done
+
+    # Create directory structure
+    echo "[$(date)] Creating directory structure..."
+
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /user/uploads && echo "✓ Created /user/uploads"
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /user/results && echo "✓ Created /user/results"
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /jobs && echo "✓ Created /jobs"
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /tmp && echo "✓ Created /tmp"
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -mkdir -p /spark-jobs && echo "✓ Created /spark-jobs"
+
+    # Set permissions
+    echo "[$(date)] Setting permissions..."
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 755 /user
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 755 /user/uploads
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 755 /user/results
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -chmod 777 /tmp
+
+    echo "[$(date)] HDFS directories initialized successfully"
+
+    # List created directories
+    echo ""
+    echo "[$(date)] Directory structure:"
+    /opt/hadoop/bin/hdfs dfs -fs hdfs://${NAMENODE} -ls /
+
+---
+# Spark Job Scripts ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spark-job-scripts
+  namespace: big-data
+  labels:
+    app: spark
+data:
+  # WordCount job template
+  wordcount.py: |
+    """
+    Spark WordCount Job Template
+    Counts word frequencies in input text files
+    """
+    import sys
+    from pyspark.sql import SparkSession
+
+    def main():
+        if len(sys.argv) < 3:
+            print("Usage: wordcount.py <input_path> <output_path>")
+            sys.exit(1)
+
+        input_path = sys.argv[1]
+        output_path = sys.argv[2]
+
+        spark = SparkSession.builder \
+            .appName("WordCount") \
+            .getOrCreate()
+
+        try:
+            # Read input file
+            print(f"Reading from: {input_path}")
+            df = spark.read.text(input_path)
+
+            # Process: split words and count
+            words = df.rdd.flatMap(lambda x: x[0].split(" "))
+            word_count = words.filter(lambda x: len(x.strip()) > 0) \
+                              .map(lambda x: (x.lower(), 1)) \
+                              .reduceByKey(lambda a, b: a + b) \
+                              .sortByKey()
+
+            # Convert to DataFrame for better output format
+            result_df = word_count.toDF(["word", "count"]) \
+                                  .sort("count", ascending=False)
+
+            # Write results
+            print(f"Writing to: {output_path}")
+            result_df.coalesce(1).write.mode("overwrite").csv(output_path, header=True)
+
+            print("WordCount job completed successfully")
+
+        except Exception as e:
+            print(f"Error: {str(e)}")
+            sys.exit(1)
+        finally:
+            spark.stop()
+
+    if __name__ == "__main__":
+        main()
+
+  # ETL job template
+  etl-sample.py: |
+    """
+    Spark ETL Job Template
+    Extract, Transform, Load sample data
+    """
+    import sys
+    from pyspark.sql import SparkSession
+    from pyspark.sql.functions import col, upper, trim, regexp_replace
+
+    def main():
+        if len(sys.argv) < 3:
+            print("Usage: etl-sample.py <input_path> <output_path>")
+            sys.exit(1)
+
+        input_path = sys.argv[1]
+        output_path = sys.argv[2]
+
+        spark = SparkSession.builder \
+            .appName("ETL-Sample") \
+            .getOrCreate()
+
+        try:
+            print(f"Reading from: {input_path}")
+
+            # Try to read as CSV, fall back to JSON, then text
+            try:
+                df = spark.read.option("header", "true").option("inferSchema", "true").csv(input_path)
+            except:
+                try:
+                    df = spark.read.json(input_path)
+                except:
+                    df = spark.read.text(input_path)
+
+            # Transformation example: clean and standardize data
+            if "value" in df.columns:
+                # Text file case
+                transformed = df.select(upper(trim(df.value)).alias("text"))
+            else:
+                # CSV/JSON case
+                transformed = df.select("*")
+
+            # Count records
+            record_count = transformed.count()
+            print(f"Processed {record_count} records")
+
+            # Write results
+            print(f"Writing to: {output_path}")
+            transformed.coalesce(1).write.mode("overwrite").csv(output_path, header=True)
+
+            print("ETL job completed successfully")
+
+        except Exception as e:
+            print(f"Error: {str(e)}")
+            sys.exit(1)
+        finally:
+            spark.stop()
+
+    if __name__ == "__main__":
+        main()
+
+  # Data analysis job template
+  analysis.py: |
+    """
+    Spark Data Analysis Job Template
+    Performs statistical analysis on numeric data
+    """
+    import sys
+    from pyspark.sql import SparkSession
+    from pyspark.sql.functions import desc, count, avg, min, max
+
+    def main():
+        if len(sys.argv) < 3:
+            print("Usage: analysis.py <input_path> <output_path>")
+            sys.exit(1)
+
+        input_path = sys.argv[1]
+        output_path = sys.argv[2]
+
+        spark = SparkSession.builder \
+            .appName("DataAnalysis") \
+            .getOrCreate()
+
+        try:
+            print(f"Reading from: {input_path}")
+            df = spark.read.option("header", "true").option("inferSchema", "true").csv(input_path)
+
+            # Show schema
+            print("Data Schema:")
+            df.printSchema()
+
+            # Show row count
+            row_count = df.count()
+            print(f"Total rows: {row_count}")
+
+            # Calculate summary statistics
+            numeric_cols = [field.name for field in df.schema.fields if field.dataType.typeName() in ['integer', 'long', 'double', 'float']]
+
+            if numeric_cols:
+                summary = df.select(numeric_cols).describe().collect()
+                result_df = spark.createDataFrame(summary)
+            else:
+                result_df = spark.createDataFrame([(f"No numeric columns found. Total rows: {row_count}",)])
+
+            # Write results
+            print(f"Writing to: {output_path}")
+            result_df.coalesce(1).write.mode("overwrite").csv(output_path, header=True)
+
+            print("Analysis job completed successfully")
+
+        except Exception as e:
+            print(f"Error: {str(e)}")
+            sys.exit(1)
+        finally:
+            spark.stop()
+
+    if __name__ == "__main__":
+        main()
