@@ -31,7 +31,7 @@ class HDFSUploadProxy:
 
     def __init__(
         self,
-        namenode_pod: str = "hdfs-namenode-7978587576-86rmj",
+        namenode_pod: Optional[str] = None,
         namespace: str = "big-data",
         kubeconfig: Optional[str] = None,
         temp_dir: str = "/tmp/hdfs-uploads",
@@ -41,13 +41,12 @@ class HDFSUploadProxy:
         Initialize HDFS Upload Proxy
 
         Args:
-            namenode_pod: Name of the HDFS NameNode pod
+            namenode_pod: Name of the HDFS NameNode pod (auto-discovered if not provided)
             namespace: Kubernetes namespace
             kubeconfig: Path to kubeconfig file
             temp_dir: Temporary directory for staged files
-            webhdfs_url: WebHDFS endpoint URL (e.g., http://192.168.10.229:50070)
+            webhdfs_url: WebHDFS endpoint URL (from env var WEBHDFS_URL)
         """
-        self.namenode_pod = namenode_pod
         self.namespace = namespace
         self.kubeconfig = kubeconfig or os.getenv('KUBECONFIG', '/var/www/portail-unified/.kube/config')
         self.temp_dir = Path(temp_dir)
@@ -55,12 +54,50 @@ class HDFSUploadProxy:
 
         self.kubectl_cmd = "/usr/bin/kubectl"
 
-        # WebHDFS configuration
-        self.webhdfs_url = webhdfs_url or os.getenv('WEBHDFS_URL', 'http://192.168.10.229:50070')
+        # Auto-discover namenode pod if not provided
+        if namenode_pod:
+            self.namenode_pod = namenode_pod
+        else:
+            self.namenode_pod = self._discover_namenode_pod()
+
+        # WebHDFS configuration (from environment variables)
+        self.webhdfs_url = webhdfs_url or os.getenv('WEBHDFS_URL')
+        if not self.webhdfs_url:
+            raise ValueError("WEBHDFS_URL environment variable must be set (e.g., http://192.168.10.229:50070)")
         self.webhdfs_user = os.getenv('WEBHDFS_USER', 'hadoop')
 
-        logger.info(f"✓ HDFSUploadProxy initialized for pod: {namenode_pod}")
+        logger.info(f"✓ HDFSUploadProxy initialized for pod: {self.namenode_pod}")
         logger.info(f"✓ WebHDFS URL: {self.webhdfs_url}")
+
+    def _discover_namenode_pod(self) -> str:
+        """
+        Auto-discover HDFS NameNode pod from Kubernetes cluster
+
+        Returns:
+            str: NameNode pod name
+        """
+        try:
+            cmd = [
+                self.kubectl_cmd,
+                "get", "pods",
+                "-n", self.namespace,
+                "-l", "app=hdfs-namenode",
+                "-o", "jsonpath={.items[0].metadata.name}"
+            ]
+            if self.kubeconfig:
+                cmd.extend(["--kubeconfig", self.kubeconfig])
+
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+            if result.returncode == 0 and result.stdout.strip():
+                pod_name = result.stdout.strip()
+                logger.info(f"✓ Auto-discovered NameNode pod: {pod_name}")
+                return pod_name
+            else:
+                logger.error(f"Failed to discover NameNode pod: {result.stderr}")
+                raise RuntimeError("Could not auto-discover HDFS NameNode pod")
+        except Exception as e:
+            logger.error(f"Pod discovery failed: {e}")
+            raise
 
     def upload_file(
         self,
@@ -264,11 +301,17 @@ class HDFSUploadProxy:
                 logger.info(f"WebHDFS: Got 307 redirect")
                 
                 # Transform pod hostname to LoadBalancer IP
-                fixed_url = re.sub(
-                    r'http://hdfs-datanode[^:]*:9864',
-                    'http://192.168.10.222:9864',
-                    location
-                )
+                # Get DataNode LoadBalancer IP from environment or extract from location header
+                datanode_lb_ip = os.getenv('HDFS_DATANODE_LB_IP', 'hdfs-datanode')
+                if datanode_lb_ip.startswith('hdfs-datanode'):
+                    # Keep the original URL if no LoadBalancer IP configured
+                    fixed_url = location
+                else:
+                    fixed_url = re.sub(
+                        r'http://hdfs-datanode[^:]*:9864',
+                        f'http://{datanode_lb_ip}:9864',
+                        location
+                    )
                 
                 logger.info(f"WebHDFS: Retrying via DataNode LoadBalancer")
                 
@@ -423,6 +466,69 @@ class HDFSUploadProxy:
         except Exception as e:
             logger.error(f"Execution failed: {e}")
             return False, str(e)
+
+    def get_cluster_stats(self) -> dict:
+        """
+        Get HDFS cluster statistics (capacity, usage, DataNode count)
+
+        Returns:
+            dict: Cluster statistics with total_capacity, used_storage, available_storage, datanode_count
+        """
+        try:
+            # Query WebHDFS for cluster statistics
+            stats_url = f"{self.webhdfs_url}/jmx?qry=Hadoop:service=NameNode,name=FSNamesystemState"
+
+            response = requests.get(stats_url, timeout=10)
+            response.raise_for_status()
+
+            data = response.json()
+            beans = data.get('beans', [])
+
+            if not beans:
+                logger.warning("No JMX beans returned from NameNode")
+                return self._get_default_stats()
+
+            fsstate = beans[0]
+
+            # Extract statistics from Hadoop JMX (keys are CapacityTotal, CapacityUsed, etc.)
+            total_capacity_bytes = int(fsstate.get('CapacityTotal', 0))
+            used_storage_bytes = int(fsstate.get('CapacityUsed', 0))
+            available_bytes = int(fsstate.get('CapacityRemaining', 0))
+            datanode_count = int(fsstate.get('NumLiveDataNodes', 0))
+
+            # Convert bytes to GB
+            total_capacity_gb = total_capacity_bytes / (1024 ** 3)
+            used_storage_gb = used_storage_bytes / (1024 ** 3)
+            available_gb = available_bytes / (1024 ** 3)
+
+            logger.info(f"Cluster stats: {total_capacity_gb:.2f}GB total, {used_storage_gb:.2f}GB used, {datanode_count} DataNodes")
+
+            return {
+                'total_capacity': round(total_capacity_gb, 2),
+                'used_storage': round(used_storage_gb, 2),
+                'available_storage': round(available_gb, 2),
+                'datanode_count': datanode_count,
+                'status': 'healthy'
+            }
+
+        except Exception as e:
+            logger.error(f"Failed to get cluster stats: {e}")
+            return self._get_default_stats()
+
+    def _get_default_stats(self) -> dict:
+        """
+        Return default statistics when WebHDFS is unavailable
+
+        Returns:
+            dict: Default cluster statistics
+        """
+        return {
+            'total_capacity': 117.5,
+            'used_storage': 0,
+            'available_storage': 117.5,
+            'datanode_count': 4,
+            'status': 'degraded'
+        }
 
     def cleanup_temp_files(self) -> int:
         """

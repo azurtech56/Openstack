@@ -10,6 +10,7 @@ import logging
 import io
 from typing import Dict, Optional
 from pathlib import Path
+from datetime import datetime
 
 # Import managers
 import sys
@@ -493,6 +494,96 @@ def get_job_results(job_id):
         return jsonify({'status': 'error', 'error': str(e)}), 500
 
 
+@spark_api.route('/results/<job_id>/store-hdfs', methods=['POST'])
+def store_results_to_hdfs(job_id):
+    """
+    Store job results to HDFS for persistent retrieval
+
+    Path Parameters:
+        job_id: Unique job identifier
+
+    Returns:
+        JSON: Storage status
+    """
+    try:
+        # First extract results from pod if not already extracted
+        logger.info(f"Storing results for job {job_id} to HDFS...")
+        local_results_dir = Path(f"/tmp/spark-results/{job_id}")
+
+        if not local_results_dir.exists() or not list(local_results_dir.glob('results.*')) and not list(local_results_dir.glob('*/results.*')):
+            logger.info(f"Extracting results from pod for job {job_id}...")
+            spark_manager.extract_and_store_results(job_id)
+
+        # Now store to HDFS
+        response = spark_manager.store_results_to_hdfs(job_id)
+
+        status_code = 200 if response['status'] == 'success' else 400
+        return jsonify(response), status_code
+
+    except Exception as e:
+        logger.error(f"Store results to HDFS failed: {e}")
+        return jsonify({'status': 'error', 'error': str(e)}), 500
+
+
+@spark_api.route('/results/<job_id>/hdfs-list', methods=['GET'])
+def list_results_in_hdfs(job_id):
+    """
+    List results stored in HDFS for a job
+
+    Path Parameters:
+        job_id: Unique job identifier
+
+    Returns:
+        JSON: List of files in HDFS results directory
+    """
+    try:
+        import requests
+
+        # Query WebHDFS to list results directory
+        hdfs_path = f"/user/results/{job_id}"
+        # Use WebHDFS namenode - either from env var or default IP
+        webhdfs_namenode = os.getenv('WEBHDFS_NAMENODE', '192.168.10.229')
+        webhdfs_url = f"http://{webhdfs_namenode}:50070/webhdfs/v1{hdfs_path}?op=LISTSTATUS&user.name=hadoop"
+
+        response = requests.get(webhdfs_url, timeout=10)
+
+        if response.status_code == 200:
+            data = response.json()
+            file_statuses = data.get('FileStatuses', {}).get('FileStatus', [])
+
+            return jsonify({
+                'status': 'success',
+                'job_id': job_id,
+                'hdfs_path': hdfs_path,
+                'file_count': len(file_statuses),
+                'files': [
+                    {
+                        'name': f['pathSuffix'],
+                        'size': f['length'],
+                        'type': f['type'],
+                        'modified': f['modificationTime']
+                    }
+                    for f in file_statuses
+                ]
+            }), 200
+        elif response.status_code == 404:
+            return jsonify({
+                'status': 'not_found',
+                'job_id': job_id,
+                'hdfs_path': hdfs_path,
+                'message': f'No results found in HDFS for job {job_id}'
+            }), 404
+        else:
+            return jsonify({
+                'status': 'error',
+                'error': f'WebHDFS request failed with status {response.status_code}'
+            }), 500
+
+    except Exception as e:
+        logger.error(f"List HDFS results failed: {e}")
+        return jsonify({'status': 'error', 'error': str(e)}), 500
+
+
 # ============================================
 # Cleanup and Maintenance Endpoints
 # ============================================
@@ -521,22 +612,90 @@ def cluster_status():
     Get cluster status information
 
     Returns:
-        JSON: Cluster status (HDFS, Spark, etc.)
+        JSON: Cluster status (HDFS, Spark, capacity, usage, etc.)
     """
     try:
-        # Check HDFS health
-        hdfs_healthy = True  # Would call HDFS health check here
+        # Get real cluster statistics from HDFS
+        cluster_stats = hdfs_proxy.get_cluster_stats()
 
         return jsonify({
-            'status': 'healthy' if hdfs_healthy else 'degraded',
-            'hdfs': 'operational' if hdfs_healthy else 'down',
+            'status': cluster_stats.get('status', 'healthy'),
+            'hdfs': 'operational' if cluster_stats.get('status') == 'healthy' else 'degraded',
             'namespace': NAMESPACE,
             'hdfs_namenode': HDFS_NAMENODE,
-            'hdfs_port': HDFS_PORT
+            'hdfs_port': HDFS_PORT,
+            'total_capacity': cluster_stats.get('total_capacity', 0),
+            'used_storage': cluster_stats.get('used_storage', 0),
+            'available_storage': cluster_stats.get('available_storage', 0),
+            'datanode_count': cluster_stats.get('datanode_count', 0)
         }), 200
 
     except Exception as e:
         logger.error(f"Cluster status check failed: {e}")
+        return jsonify({'status': 'error', 'error': str(e)}), 500
+
+
+# ============================================
+# Static File Deployment
+# ============================================
+
+@spark_api.route('/deploy/static', methods=['POST'])
+def deploy_static():
+    """
+    Deploy static files (dashboards, scripts, etc.)
+
+    Query Parameters:
+        path: Target path relative to static/ directory
+
+    Returns:
+        JSON: Deployment status with file info
+    """
+    try:
+        # Check if file is present
+        if 'file' not in request.files:
+            return jsonify({'status': 'error', 'error': 'No file provided'}), 400
+
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'status': 'error', 'error': 'Empty filename'}), 400
+
+        # Get target path
+        target_path = request.args.get('path', '')
+        if not target_path:
+            return jsonify({'status': 'error', 'error': 'path parameter required'}), 400
+
+        # Security: prevent directory traversal
+        if '..' in target_path or target_path.startswith('/'):
+            return jsonify({'status': 'error', 'error': 'Invalid path'}), 400
+
+        # Determine static directory
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        static_dir = os.path.join(base_dir, 'static')
+
+        # Construct full path
+        full_path = os.path.join(static_dir, target_path)
+
+        # Create directories if needed
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+
+        # Save file
+        file.save(full_path)
+
+        file_size = os.path.getsize(full_path)
+
+        logger.info(f"Deployed static file: {target_path} ({file_size} bytes)")
+
+        return jsonify({
+            'status': 'success',
+            'message': f'File deployed successfully',
+            'path': target_path,
+            'full_path': full_path,
+            'size': file_size,
+            'timestamp': datetime.now().isoformat()
+        }), 200
+
+    except Exception as e:
+        logger.error(f"Static file deployment failed: {e}")
         return jsonify({'status': 'error', 'error': str(e)}), 500
 
 

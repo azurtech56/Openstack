@@ -530,6 +530,101 @@ class SparkJobManager:
                 'error': str(e)
             }
 
+    def store_results_to_hdfs(self, job_id: str, results_dir: Optional[str] = None) -> Dict:
+        """
+        Copy job results from local storage to HDFS for persistent retrieval
+
+        Args:
+            job_id: Unique job identifier
+            results_dir: Local results directory (defaults to /tmp/spark-results/{job_id})
+
+        Returns:
+            dict: Upload status
+        """
+        try:
+            import requests
+            from pathlib import Path
+
+            # Use provided or default results directory
+            if not results_dir:
+                results_dir = f"/tmp/spark-results/{job_id}"
+
+            results_path = Path(results_dir)
+            if not results_path.exists():
+                logger.warning(f"Results directory not found: {results_dir}")
+                return {
+                    'status': 'warning',
+                    'job_id': job_id,
+                    'message': f'Results directory not found: {results_dir}'
+                }
+
+            # Find result files
+            result_files = list(results_path.glob('*/results.*')) + list(results_path.glob('results.*'))
+
+            if not result_files:
+                logger.warning(f"No result files found in {results_dir}")
+                return {
+                    'status': 'warning',
+                    'job_id': job_id,
+                    'message': 'No result files found'
+                }
+
+            # WebHDFS endpoint - use environment variable or default to configured namenode
+            webhdfs_namenode = os.getenv('WEBHDFS_NAMENODE', '192.168.10.229')
+            webhdfs_url = f"http://{webhdfs_namenode}:50070/webhdfs/v1"
+            hdfs_results_path = f"{self.results_dir}/{job_id}"
+
+            uploaded_files = []
+            errors = []
+
+            for result_file in result_files:
+                try:
+                    # Create HDFS directory path for this file
+                    hdfs_file_path = f"{hdfs_results_path}/{result_file.name}"
+
+                    # Prepare upload URL
+                    upload_url = f"{webhdfs_url}{hdfs_file_path}?op=CREATE&user.name=hadoop&overwrite=true"
+
+                    logger.info(f"Uploading {result_file.name} to HDFS: {hdfs_file_path}")
+
+                    # Upload file
+                    with open(result_file, 'rb') as f:
+                        response = requests.put(upload_url, data=f, timeout=30, allow_redirects=True)
+
+                        if response.status_code in [200, 201]:
+                            uploaded_files.append({
+                                'file': result_file.name,
+                                'hdfs_path': hdfs_file_path,
+                                'size': result_file.stat().st_size
+                            })
+                            logger.info(f"Successfully uploaded {result_file.name} to HDFS")
+                        else:
+                            error_msg = f"Upload failed with status {response.status_code}: {response.text[:200]}"
+                            logger.error(error_msg)
+                            errors.append({'file': result_file.name, 'error': error_msg})
+
+                except Exception as e:
+                    error_msg = f"Failed to upload {result_file.name}: {str(e)}"
+                    logger.error(error_msg)
+                    errors.append({'file': result_file.name, 'error': str(e)})
+
+            return {
+                'status': 'success' if uploaded_files and not errors else 'partial',
+                'job_id': job_id,
+                'hdfs_path': hdfs_results_path,
+                'uploaded_count': len(uploaded_files),
+                'uploaded_files': uploaded_files,
+                'errors': errors if errors else None
+            }
+
+        except Exception as e:
+            logger.error(f"Failed to store results to HDFS for job {job_id}: {e}")
+            return {
+                'status': 'error',
+                'job_id': job_id,
+                'error': str(e)
+            }
+
     # Private helper methods
 
     def _create_wordcount_job_manifest(

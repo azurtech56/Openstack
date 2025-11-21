@@ -396,6 +396,23 @@ function formatDuration(seconds) {
 }
 
 function getStatusIcon(status) {
+    // Normalize status (handle Kubernetes pod phases and Spark statuses)
+    let normalized = 'pending';
+    if (typeof status === 'string' && status) {
+        const lower = status.toLowerCase().trim();
+        // Kubernetes pod phases
+        if (lower === 'succeeded') normalized = 'completed';
+        else if (lower === 'failed' || lower === 'failure') normalized = 'failed';
+        else if (lower === 'running') normalized = 'running';
+        else if (lower === 'pending') normalized = 'pending';
+        else if (lower === 'unknown') normalized = 'pending';
+        // Spark job statuses
+        else if (lower === 'completed') normalized = 'completed';
+        else if (lower === 'submitted') normalized = 'running';
+        else if (lower === 'cancelled') normalized = 'cancelled';
+        else normalized = lower;
+    }
+
     const icons = {
         pending: 'fas fa-hourglass-start',
         submitted: 'fas fa-paper-plane',
@@ -404,10 +421,27 @@ function getStatusIcon(status) {
         failed: 'fas fa-times-circle',
         cancelled: 'fas fa-ban'
     };
-    return icons[status] || 'fas fa-question-circle';
+    return icons[normalized] || 'fas fa-question-circle';
 }
 
 function getStatusClass(status) {
+    // Normalize status (handle Kubernetes pod phases and Spark statuses)
+    let normalized = 'pending';
+    if (typeof status === 'string' && status) {
+        const lower = status.toLowerCase().trim();
+        // Kubernetes pod phases
+        if (lower === 'succeeded') normalized = 'completed';
+        else if (lower === 'failed' || lower === 'failure') normalized = 'failed';
+        else if (lower === 'running') normalized = 'running';
+        else if (lower === 'pending') normalized = 'pending';
+        else if (lower === 'unknown') normalized = 'pending';
+        // Spark job statuses
+        else if (lower === 'completed') normalized = 'completed';
+        else if (lower === 'submitted') normalized = 'running';
+        else if (lower === 'cancelled') normalized = 'cancelled';
+        else normalized = lower;
+    }
+
     const classes = {
         pending: 'pending',
         submitted: 'info',
@@ -416,5 +450,5 @@ function getStatusClass(status) {
         failed: 'danger',
         cancelled: 'warning'
     };
-    return classes[status] || 'secondary';
+    return classes[normalized] || 'secondary';
 }

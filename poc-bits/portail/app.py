@@ -1253,6 +1253,55 @@ def health():
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 # ============================================
+# Static File Deployment Endpoint
+# ============================================
+
+@app.route('/api/admin/deploy-static', methods=['POST'])
+def deploy_static_file():
+    """Deploy static files (dashboard, etc.)
+
+    Request:
+        - file: The file to upload
+        - path: Relative path in static/ directory
+    """
+    try:
+        # Check if file is present
+        if 'file' not in request.files:
+            return jsonify({'status': 'error', 'error': 'No file provided'}), 400
+
+        file = request.files['file']
+        if file.filename == '':
+            return jsonify({'status': 'error', 'error': 'Empty filename'}), 400
+
+        # Get target path from query parameter
+        target_path = request.args.get('path', '')
+        if not target_path:
+            return jsonify({'status': 'error', 'error': 'path parameter required'}), 400
+
+        # Security: prevent directory traversal
+        if '..' in target_path or target_path.startswith('/'):
+            return jsonify({'status': 'error', 'error': 'Invalid path'}), 400
+
+        # Construct full path
+        full_path = os.path.join(STATIC_DIR, target_path)
+
+        # Create directories if needed
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+
+        # Save file
+        file.save(full_path)
+
+        return jsonify({
+            'status': 'success',
+            'message': f'File deployed to {target_path}',
+            'path': full_path,
+            'size': os.path.getsize(full_path)
+        }), 200
+
+    except Exception as e:
+        return jsonify({'status': 'error', 'error': str(e)}), 500
+
+# ============================================
 # Initialisation
 # ============================================
 

@@ -103,14 +103,14 @@
                     <div class="card actions-card">
                         <h3><i class="fas fa-bolt"></i> Quick Actions</h3>
                         <div class="action-buttons">
-                            <button class="btn btn-primary" onclick="switchTab('upload')">
-                                <i class="fas fa-upload"></i> Upload File
+                            <button class="btn btn-primary" onclick="switchTab('upload')" aria-label="Upload File">
+                                <i class="fas fa-upload" aria-hidden="true"></i> Upload File
                             </button>
-                            <button class="btn btn-success" onclick="switchTab('jobs')">
-                                <i class="fas fa-plus"></i> Submit Job
+                            <button class="btn btn-success" onclick="switchTab('jobs')" aria-label="Submit Job">
+                                <i class="fas fa-plus" aria-hidden="true"></i> Submit Job
                             </button>
-                            <button class="btn btn-info" onclick="refreshClusterStatus()">
-                                <i class="fas fa-sync"></i> Refresh
+                            <button class="btn btn-info" onclick="refreshClusterStatus()" aria-label="Refresh Cluster Status">
+                                <i class="fas fa-sync" aria-hidden="true"></i> Refresh
                             </button>
                         </div>
                     </div>
@@ -176,11 +176,11 @@
 
                         <!-- Action Buttons -->
                         <div class="upload-actions">
-                            <button class="btn btn-primary" id="uploadBtn">
-                                <i class="fas fa-upload"></i> Upload Files
+                            <button class="btn btn-primary" id="uploadBtn" aria-label="Upload Files to HDFS">
+                                <i class="fas fa-upload" aria-hidden="true"></i> Upload Files
                             </button>
-                            <button class="btn btn-secondary" onclick="clearUploadArea()">
-                                <i class="fas fa-times"></i> Clear
+                            <button class="btn btn-secondary" onclick="clearUploadArea()" aria-label="Clear Upload Area">
+                                <i class="fas fa-times" aria-hidden="true"></i> Clear
                             </button>
                         </div>
 
@@ -216,68 +216,76 @@
                         </div>
 
                         <!-- WordCount Form -->
-                        <form id="wordcountForm" class="job-form active">
+                        <form id="wordcountForm" class="job-form active" novalidate>
                             <div class="form-group">
                                 <label for="wcInputFile">Input File:</label>
-                                <input type="text" id="wcInputFile" class="form-control" placeholder="/user/uploads/document.txt" required>
+                                <input type="text" id="wcInputFile" class="form-control" placeholder="/user/uploads/document.txt" required
+                                       pattern="^/.*\.(csv|json|txt|parquet)$" title="Path must start with / and end with .csv, .json, .txt, or .parquet">
                             </div>
                             <div class="form-group">
                                 <label for="wcJobName">Job Name (optional):</label>
-                                <input type="text" id="wcJobName" class="form-control" placeholder="My WordCount Job">
+                                <input type="text" id="wcJobName" class="form-control" placeholder="My WordCount Job" maxlength="100">
                             </div>
                             <div class="form-group">
                                 <label for="wcOutputFormat">Output Format:</label>
-                                <select id="wcOutputFormat" class="form-control">
+                                <select id="wcOutputFormat" class="form-control" required>
+                                    <option value="">-- Select Format --</option>
                                     <option value="csv">CSV</option>
                                     <option value="json">JSON</option>
                                     <option value="parquet">Parquet</option>
                                 </select>
                             </div>
-                            <button type="submit" class="btn btn-success">
+                            <button type="submit" class="btn btn-success" aria-label="Submit WordCount Job">
                                 <i class="fas fa-rocket"></i> Submit WordCount Job
                             </button>
                         </form>
 
                         <!-- ETL Form -->
-                        <form id="etlForm" class="job-form">
+                        <form id="etlForm" class="job-form" novalidate>
                             <div class="form-group">
                                 <label for="etlInputFile">Input File:</label>
-                                <input type="text" id="etlInputFile" class="form-control" placeholder="/user/uploads/data.csv" required>
+                                <input type="text" id="etlInputFile" class="form-control" placeholder="/user/uploads/data.csv" required
+                                       pattern="^/.*\.(csv|json|txt|parquet)$" title="Path must start with / and end with .csv, .json, .txt, or .parquet">
                             </div>
                             <div class="form-group">
                                 <label for="etlJobName">Job Name (optional):</label>
-                                <input type="text" id="etlJobName" class="form-control" placeholder="My ETL Job">
+                                <input type="text" id="etlJobName" class="form-control" placeholder="My ETL Job" maxlength="100">
                             </div>
                             <div class="form-group">
                                 <label for="etlTransformations">Transformations (JSON):</label>
-                                <textarea id="etlTransformations" class="form-control" rows="6" placeholder='{"filter": {"column": "age", "operator": ">", "value": 18}, "select": ["id", "name", "email"]}'></textarea>
+                                <textarea id="etlTransformations" class="form-control" rows="6" required
+                                          placeholder='{"filter": {"column": "age", "operator": ">", "value": 18}, "select": ["id", "name", "email"]}'
+                                          title="Must be valid JSON"></textarea>
                             </div>
                             <div class="form-group">
                                 <label for="etlOutputFormat">Output Format:</label>
-                                <select id="etlOutputFormat" class="form-control">
+                                <select id="etlOutputFormat" class="form-control" required>
+                                    <option value="">-- Select Format --</option>
                                     <option value="parquet">Parquet</option>
                                     <option value="csv">CSV</option>
                                     <option value="json">JSON</option>
                                 </select>
                             </div>
-                            <button type="submit" class="btn btn-success">
+                            <button type="submit" class="btn btn-success" aria-label="Submit ETL Job">
                                 <i class="fas fa-rocket"></i> Submit ETL Job
                             </button>
                         </form>
 
                         <!-- Analysis Form -->
-                        <form id="analysisForm" class="job-form">
+                        <form id="analysisForm" class="job-form" novalidate>
                             <div class="form-group">
                                 <label for="anInputFile">Input File:</label>
-                                <input type="text" id="anInputFile" class="form-control" placeholder="/user/uploads/data.csv" required>
+                                <input type="text" id="anInputFile" class="form-control" placeholder="/user/uploads/data.csv" required
+                                       pattern="^/.*\.(csv|json|txt|parquet)$" title="Path must start with / and end with .csv, .json, .txt, or .parquet">
                             </div>
                             <div class="form-group">
                                 <label for="anJobName">Job Name (optional):</label>
-                                <input type="text" id="anJobName" class="form-control" placeholder="My Analysis Job">
+                                <input type="text" id="anJobName" class="form-control" placeholder="My Analysis Job" maxlength="100">
                             </div>
                             <div class="form-group">
                                 <label for="anAnalysisType">Analysis Type:</label>
-                                <select id="anAnalysisType" class="form-control">
+                                <select id="anAnalysisType" class="form-control" required>
+                                    <option value="">-- Select Type --</option>
                                     <option value="descriptive">Descriptive Statistics</option>
                                     <option value="correlation">Correlation Analysis</option>
                                     <option value="clustering">Clustering</option>
@@ -287,16 +295,19 @@
                             </div>
                             <div class="form-group">
                                 <label for="anParameters">Parameters (JSON):</label>
-                                <textarea id="anParameters" class="form-control" rows="6" placeholder='{"columns": ["age", "income", "score"], "percentiles": [25, 50, 75]}'></textarea>
+                                <textarea id="anParameters" class="form-control" rows="6"
+                                          placeholder='{"columns": ["age", "income", "score"], "percentiles": [25, 50, 75]}'
+                                          title="Must be valid JSON (optional)"></textarea>
                             </div>
                             <div class="form-group">
                                 <label for="anOutputFormat">Output Format:</label>
-                                <select id="anOutputFormat" class="form-control">
+                                <select id="anOutputFormat" class="form-control" required>
+                                    <option value="">-- Select Format --</option>
                                     <option value="json">JSON</option>
                                     <option value="csv">CSV</option>
                                 </select>
                             </div>
-                            <button type="submit" class="btn btn-success">
+                            <button type="submit" class="btn btn-success" aria-label="Submit Analysis Job">
                                 <i class="fas fa-rocket"></i> Submit Analysis Job
                             </button>
                         </form>
@@ -327,12 +338,12 @@
 
                         <!-- Path Navigation -->
                         <div class="path-nav">
-                            <input type="text" id="pathInput" class="form-control" value="/user/uploads" placeholder="/path/to/directory">
-                            <button class="btn btn-primary" onclick="browsePath()">
-                                <i class="fas fa-folder"></i> Browse
+                            <input type="text" id="pathInput" class="form-control" value="/user/uploads" placeholder="/path/to/directory" aria-label="HDFS Path">
+                            <button class="btn btn-primary" onclick="browsePath()" aria-label="Browse HDFS Directory">
+                                <i class="fas fa-folder" aria-hidden="true"></i> Browse
                             </button>
-                            <button class="btn btn-secondary" onclick="refreshFileBrowser()">
-                                <i class="fas fa-sync"></i> Refresh
+                            <button class="btn btn-secondary" onclick="refreshFileBrowser()" aria-label="Refresh File Browser">
+                                <i class="fas fa-sync" aria-hidden="true"></i> Refresh
                             </button>
                         </div>
 
@@ -388,11 +399,11 @@
                     <div class="card logs-card">
                         <h2><i class="fas fa-terminal"></i> Real-time Logs</h2>
                         <div class="log-controls">
-                            <button class="btn btn-sm btn-primary" onclick="clearLogs()">
-                                <i class="fas fa-trash"></i> Clear
+                            <button class="btn btn-sm btn-primary" onclick="clearLogs()" aria-label="Clear Logs">
+                                <i class="fas fa-trash" aria-hidden="true"></i> Clear
                             </button>
-                            <button class="btn btn-sm btn-secondary" id="autoScrollBtn" onclick="toggleAutoScroll()">
-                                <i class="fas fa-arrow-down"></i> Auto-scroll: ON
+                            <button class="btn btn-sm btn-secondary" id="autoScrollBtn" onclick="toggleAutoScroll()" aria-label="Toggle Auto-scroll">
+                                <i class="fas fa-arrow-down" aria-hidden="true"></i> Auto-scroll: ON
                             </button>
                         </div>
                         <div class="log-viewer" id="logViewer">

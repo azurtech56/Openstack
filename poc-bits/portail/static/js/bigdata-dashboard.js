@@ -92,19 +92,20 @@ async function refreshClusterStatus() {
                 status.status === 'healthy' ? 'Cluster Healthy' : 'Cluster Degraded';
         }
 
-        // Update storage info
-        document.getElementById('totalCapacity').textContent = '117.5 GB';
-        document.getElementById('datanodeCount').textContent = '3';
+        // Update storage info from real API data
+        const totalCapacity = status.total_capacity || 117.5;
+        const usedStorage = status.used_storage || 0;
+        const available = totalCapacity - usedStorage;
+        const datanodeCount = status.datanode_count || 0;
 
-        // Mock data for demo (replace with real API calls)
-        const used = Math.random() * 50 + 20; // 20-70 GB
-        const available = 117.5 - used;
-        document.getElementById('usedStorage').textContent = used.toFixed(1) + ' GB';
+        document.getElementById('totalCapacity').textContent = totalCapacity.toFixed(1) + ' GB';
+        document.getElementById('datanodeCount').textContent = datanodeCount.toString();
+        document.getElementById('usedStorage').textContent = usedStorage.toFixed(1) + ' GB';
         document.getElementById('availableStorage').textContent = available.toFixed(1) + ' GB';
-        document.getElementById('storageProgress').textContent =
-            Math.round((used / 117.5) * 100) + '%';
-        document.getElementById('storageProgress').style.width =
-            ((used / 117.5) * 100) + '%';
+
+        const percentage = totalCapacity > 0 ? Math.round((usedStorage / totalCapacity) * 100) : 0;
+        document.getElementById('storageProgress').textContent = percentage + '%';
+        document.getElementById('storageProgress').style.width = percentage + '%';
 
     } catch (error) {
         console.error('Failed to refresh cluster status:', error);
@@ -458,7 +459,7 @@ async function loadRecentJobs() {
 
         // Update jobs list
         jobsList.innerHTML = result.jobs.map(job => `
-            <div class="job-card ${job.status}" onclick="viewJobDetails('${job.job_id}')">
+            <div class="job-card ${normalizeJobStatus(job.status)}" onclick="viewJobDetails('${job.job_id}')">
                 <div class="job-card-header">
                     <div class="job-card-title">${job.metadata?.job_name || job.job_id}</div>
                     <span class="job-card-status ${getStatusClass(job.status)}">
@@ -474,16 +475,43 @@ async function loadRecentJobs() {
 
         // Update stats
         document.getElementById('activeJobsCount').textContent =
-            result.jobs.filter(j => j.status === 'running').length;
+            result.jobs.filter(j => normalizeJobStatus(j.status) === 'running').length;
         document.getElementById('completedTodayCount').textContent =
-            result.jobs.filter(j => j.status === 'completed').length;
+            result.jobs.filter(j => normalizeJobStatus(j.status) === 'completed').length;
         document.getElementById('failedJobsCount').textContent =
-            result.jobs.filter(j => j.status === 'failed').length;
+            result.jobs.filter(j => normalizeJobStatus(j.status) === 'failed').length;
 
     } catch (error) {
         console.error('Failed to load jobs:', error);
         logMessage('Failed to load jobs', 'error');
     }
+}
+
+/**
+ * Normalize job status values from different sources
+ * Kubernetes pod phases: Pending, Running, Succeeded, Failed, Unknown
+ * Spark job statuses: pending, submitted, running, completed, failed, cancelled
+ * UI expects: pending, running, completed, failed, cancelled
+ */
+function normalizeJobStatus(status) {
+    if (!status) return 'pending';
+
+    const normalized = status.toLowerCase().trim();
+
+    // Map Kubernetes pod phases to UI status
+    if (normalized === 'succeeded') return 'completed';
+    if (normalized === 'failed' || normalized === 'failure') return 'failed';
+    if (normalized === 'running') return 'running';
+    if (normalized === 'pending') return 'pending';
+    if (normalized === 'unknown') return 'pending';
+
+    // Map Spark job manager statuses (already lowercase)
+    if (normalized === 'completed') return 'completed';
+    if (normalized === 'submitted') return 'running';
+    if (normalized === 'cancelled') return 'cancelled';
+
+    // Default fallback
+    return 'pending';
 }
 
 function filterJobs(status) {
@@ -505,6 +533,15 @@ async function viewJobDetails(jobId) {
         const result = await apiClient.getJobStatus(jobId);
         const metadata = result.metadata || {};
 
+        // Calculate duration if job has started
+        let duration = 'N/A';
+        if (result.created_at) {
+            const startTime = new Date(result.created_at);
+            const endTime = new Date();
+            const diffSeconds = Math.floor((endTime - startTime) / 1000);
+            duration = formatDuration(diffSeconds);
+        }
+
         const details = document.getElementById('jobDetails');
         details.innerHTML = `
             <div class="detail-row">
@@ -523,18 +560,38 @@ async function viewJobDetails(jobId) {
                 <span class="detail-label">Status:</span>
                 <span class="detail-value">
                     <span class="job-card-status ${getStatusClass(result.status)}">
-                        ${result.status}
+                        <i class="${getStatusIcon(result.status)}"></i> ${result.status}
                     </span>
                 </span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Submitted:</span>
-                <span class="detail-value">${formatDate(metadata.submitted_at)}</span>
+                <span class="detail-label">Pod Status:</span>
+                <span class="detail-value">${result.pod_status || 'unknown'}</span>
             </div>
             <div class="detail-row">
-                <span class="detail-label">Input:</span>
+                <span class="detail-label">Submitted:</span>
+                <span class="detail-value">${result.created_at ? formatDate(result.created_at) : 'N/A'}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Duration:</span>
+                <span class="detail-value">${duration}</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Input File:</span>
                 <span class="detail-value"><code>${metadata.input_file || 'N/A'}</code></span>
             </div>
+            ${metadata.output_file ? `
+            <div class="detail-row">
+                <span class="detail-label">Output File:</span>
+                <span class="detail-value"><code>${metadata.output_file}</code></span>
+            </div>
+            ` : ''}
+            ${metadata.parameters ? `
+            <div class="detail-row">
+                <span class="detail-label">Parameters:</span>
+                <span class="detail-value"><code>${JSON.stringify(metadata.parameters, null, 2)}</code></span>
+            </div>
+            ` : ''}
         `;
 
         // Show modal
@@ -543,14 +600,31 @@ async function viewJobDetails(jobId) {
         // Start polling if job is running
         if (!['completed', 'failed', 'cancelled'].includes(result.status)) {
             jobPoller.startPolling(jobId, (status) => {
+                // Recalculate duration on each poll
+                let updatedDuration = 'N/A';
+                if (result.created_at) {
+                    const startTime = new Date(result.created_at);
+                    const endTime = new Date();
+                    const diffSeconds = Math.floor((endTime - startTime) / 1000);
+                    updatedDuration = formatDuration(diffSeconds);
+                }
+
                 details.innerHTML = `
                     <div class="detail-row">
                         <span class="detail-label">Status:</span>
                         <span class="detail-value">
                             <span class="job-card-status ${getStatusClass(status.status)}">
-                                ${status.status}
+                                <i class="${getStatusIcon(status.status)}"></i> ${status.status}
                             </span>
                         </span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Pod Status:</span>
+                        <span class="detail-value">${status.pod_status || 'unknown'}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Duration:</span>
+                        <span class="detail-value">${updatedDuration}</span>
                     </div>
                 `;
             });
@@ -580,13 +654,65 @@ async function cancelCurrentJob() {
 }
 
 async function viewJobLogs() {
-    if (!currentJobId) return;
+    if (!currentJobId) {
+        notificationManager.error('No job selected');
+        return;
+    }
 
     try {
+        // Show loading indicator
+        notificationManager.info('Loading logs...');
+
+        // Fetch logs from API
         const logs = await apiClient.getJobLogs(currentJobId, 500);
-        logMessage(`Logs for ${currentJobId}:\n${logs}`, 'info');
+
+        // Display logs in the log viewer
+        const logViewer = document.getElementById('logViewer');
+        if (logViewer) {
+            // Clear previous logs
+            logViewer.innerHTML = '';
+
+            if (logs && typeof logs === 'string' && logs.trim()) {
+                // Split logs by lines and create log entries
+                const logLines = logs.split('\n');
+                let loadedLineCount = 0;
+
+                logLines.forEach((line) => {
+                    // Add all lines including empty ones for better formatting
+                    const logEntry = document.createElement('p');
+                    logEntry.className = 'log-entry log-info';
+                    logEntry.textContent = line || '(empty)';
+                    logViewer.appendChild(logEntry);
+
+                    // Count only non-empty lines
+                    if (line.trim()) {
+                        loadedLineCount++;
+                    }
+                });
+
+                if (loadedLineCount > 0) {
+                    notificationManager.success(`Loaded ${loadedLineCount} log lines for job ${currentJobId}`);
+                } else {
+                    notificationManager.warning('No log content found (only empty lines)');
+                }
+            } else {
+                const emptyMsg = document.createElement('p');
+                emptyMsg.className = 'log-entry log-warning';
+                emptyMsg.textContent = '[WARNING] No logs available for this job';
+                logViewer.appendChild(emptyMsg);
+                notificationManager.warning('No logs available for this job');
+            }
+        }
+
+        // Close the modal
+        closeModal('jobDetailsModal');
+
+        // Switch to Monitoring tab to show logs
+        switchTab('monitoring');
+
     } catch (error) {
-        notificationManager.error('Failed to load logs');
+        console.error('Failed to load logs:', error);
+        notificationManager.error(`Failed to load logs: ${error.message}`);
     }
 }
 
@@ -753,23 +879,33 @@ function initializeCharts() {
     );
 }
 
-function updateCharts() {
-    if (charts.storage) {
-        charts.storage.data.datasets[0].data = [
-            Math.random() * 50 + 20,
-            Math.random() * 50 + 60
-        ];
-        charts.storage.update();
-    }
+async function updateCharts() {
+    try {
+        // Fetch real data from API
+        const status = await apiClient.getClusterStatus();
+        const jobs = await apiClient.listJobs();
 
-    if (charts.jobs) {
-        charts.jobs.data.datasets[0].data = [
-            Math.floor(Math.random() * 10),
-            Math.floor(Math.random() * 5),
-            Math.floor(Math.random() * 3),
-            Math.floor(Math.random() * 5)
-        ];
-        charts.jobs.update();
+        // Update storage chart with real data
+        if (charts.storage && status) {
+            const used = status.used_storage || 0;
+            const available = (status.total_capacity || 0) - used;
+            charts.storage.data.datasets[0].data = [used, available];
+            charts.storage.update();
+        }
+
+        // Update jobs chart with real status counts
+        if (charts.jobs && jobs && jobs.jobs) {
+            const completed = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'completed').length;
+            const running = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'running').length;
+            const failed = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'failed').length;
+            const pending = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'pending').length;
+
+            charts.jobs.data.datasets[0].data = [completed, running, failed, pending];
+            charts.jobs.update();
+        }
+    } catch (error) {
+        console.error('Failed to update charts:', error);
+        logMessage('Failed to update charts', 'error');
     }
 }
 
