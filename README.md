@@ -1,184 +1,267 @@
-# Openstack Ubuntu 22.04 - Cloud Management Infrastructure
+# 🚀 POC BITS - Cloud Management Platform
 
-Central directory containing OpenStack deployment and POC BITS cloud management portal.
+**Unified cloud management portal for OpenStack, Docker, and Kubernetes**
 
-## 📁 Directory Structure
+- **Version**: 2.0 (Phase 3b - Kubernetes Database Provisioning)
+- **Status**: ✅ Production Ready
+- **Server**: http://192.168.10.25 (Debian 13)
+- **Last Updated**: 21 November 2025
 
+---
+
+## ⚡ Quick Start (5 Minutes)
+
+### 1️⃣ Access the Portal
 ```
-.
-├── README.md                    # This file
-├── ARCHIVES/                    # Archived legacy projects
-│   ├── README.md               # Archive documentation
-│   └── portail-web-OLD/        # Obsolete v1 portal
-│
-├── poc-bits/                    # MAIN PROJECT - Active development
-│   ├── README.md               # Project overview & quick start
-│   ├── portail/                # Flask application (main API)
-│   │   ├── app.py              # Flask entry point
-│   │   ├── config.py           # Configuration
-│   │   ├── managers/           # Business logic
-│   │   │   ├── docker_manager.py
-│   │   │   ├── database_manager.py
-│   │   │   └── kubernetes_database_provisioner.py
-│   │   ├── templates/          # HTML templates
-│   │   └── static/             # CSS, JS, assets
-│   │
-│   ├── scripts/                # Deployment automation
-│   │   ├── phase1/             # Infrastructure setup
-│   │   ├── phase2/             # Portal installation
-│   │   ├── phase3/             # Kubernetes database
-│   │   ├── utils/              # Utility scripts
-│   │   ├── SYNC-TO-SERVER.sh   # Production sync
-│   │   └── *.sh                # Helper scripts
-│   │
-│   ├── kubernetes/             # K8s resources
-│   │   └── manifests/          # YAML deployments
-│   │
-│   └── docs/                   # Documentation
-│       ├── README.md           # Quick reference
-│       └── ARCHIVED/           # Historical docs
-│           ├── README.md       # Archive guide
-│           ├── Deployment/     # Deployment guides
-│           ├── Phase1/         # Phase 1 docs
-│           ├── Phase2/         # Phase 2 docs
-│           ├── Phase3/         # Phase 3 docs
-│           ├── guides/         # API & guides
-│           └── Scripts/        # Legacy scripts
-│
-└── scripts/                    # Root-level utility scripts
-    └── *.sh                    # Generic deployment helpers
+http://192.168.10.25
 ```
 
-## 🚀 Quick Start
-
-### Active Project: POC BITS
-
-The main project is in `poc-bits/`. This is a unified cloud management portal with three components:
-
-1. **OpenStack VM Management** - Provision and manage virtual machines
-2. **Docker Container Management** - Deploy and manage containers
-3. **Kubernetes Database Provisioning** - Deploy MariaDB/PostgreSQL on K8s
-
-**To get started:**
-```bash
-cd poc-bits
-cat README.md
+### 2️⃣ Create a VM
+```
+Tab: Machines Virtuelles → Fill form → Create
 ```
 
-### Access Portal
+### 3️⃣ Create a Database
+```
+Tab: Bases de Données → Choose MariaDB/PostgreSQL → Create
+```
 
-- **URL:** http://192.168.10.25/
-- **Status:** Production Ready (v2.0)
+### 4️⃣ Deploy a Container
+```
+Tab: Conteneurs → Select image → Configure → Deploy
+```
+
+---
 
 ## 📚 Documentation
 
-### Quick Reference
-- [POC BITS README](poc-bits/README.md) - Project overview
-- [Docs Quick Reference](poc-bits/docs/README.md) - Essential information
+**Start here for everything you need:**
 
-### Historical Documentation (if needed)
-- [Phase 1 Infrastructure](poc-bits/docs/ARCHIVED/Phase1/README-PHASE1.md)
-- [Phase 2 Portal](poc-bits/docs/ARCHIVED/Phase2/PHASE2-COMPLETION-SUMMARY.md)
-- [Deployment Guides](poc-bits/docs/ARCHIVED/Deployment/)
-- [API & Operational Guides](poc-bits/docs/ARCHIVED/guides/)
+| Document | Purpose |
+|----------|---------|
+| [GETTING-STARTED.md](docs/GETTING-STARTED.md) | 🚀 Quick reference & 5-min setup |
+| [API-ENDPOINTS.md](docs/API-ENDPOINTS.md) | 🔌 Complete API reference |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | 🏗️ System design & components |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | 🛠️ How to deploy (all phases) |
+| [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | 🐛 Solve common issues |
+| [docs/ARCHIVED/](docs/ARCHIVED/) | 📜 Historical documentation |
 
-## 🔧 API Endpoints
+---
 
-### Virtual Machines
+## 📁 Project Structure
+
 ```
-GET  /api/vm/list              # List all VMs
-POST /api/vm/create            # Create VM
-DELETE /api/vm/<id>            # Delete VM
+Openstack/
+├── README.md                          # This file
+├── docs/                              # ⭐ Main documentation
+│   ├── GETTING-STARTED.md
+│   ├── API-ENDPOINTS.md
+│   ├── ARCHITECTURE.md
+│   ├── DEPLOYMENT.md
+│   ├── TROUBLESHOOTING.md
+│   └── ARCHIVED/                      # Historical docs
+│
+├── poc-bits/                          # ⭐ Main project
+│   ├── portail/                       # Flask app
+│   │   ├── app.py
+│   │   ├── managers/                  # Business logic
+│   │   ├── templates/                 # HTML pages
+│   │   └── static/                    # CSS, JS
+│   │
+│   ├── scripts/                       # Deployment
+│   │   ├── SYNC-TO-SERVER.sh          # Push changes
+│   │   ├── phase1/                    # Infrastructure
+│   │   ├── phase2/                    # Portal
+│   │   └── phase3/                    # Kubernetes DB
+│   │
+│   └── kubernetes/                    # K8s manifests
+│       └── manifests/
+│
+├── ARCHIVES/                          # Old projects (v1)
+│   └── portail-web-OLD/
+│
+└── scripts/                           # Root-level scripts
 ```
 
-### Docker Containers
-```
-GET  /api/docker/list          # List containers
-POST /api/docker/create        # Create container
-DELETE /api/docker/<id>        # Delete container
-```
+---
 
-### Kubernetes Databases
-```
-GET  /api/database/list-kubernetes           # List databases
-POST /api/database/deploy-kubernetes         # Create database
-GET  /api/database/details-kubernetes/<name> # Get details
-DELETE /api/database/delete-kubernetes/<name> # Delete database
-```
+## 🎯 Key Features
 
-## 📊 Services Running
+✅ **Virtual Machines**
+- Provision VMs on OpenStack via web UI
+- Manage resources, SSH access, images
 
-### Portal Server (192.168.10.25)
+✅ **Docker Containers**
+- Deploy and manage standalone containers
+- Configure ports, volumes, environment vars
+
+✅ **Kubernetes Databases**
+- Provision MariaDB or PostgreSQL on K8s
+- Persistent storage, auto-scaling, service networking
+
+---
+
+## 🔌 API Endpoints (Overview)
+
 ```bash
-# Service status
+# Virtual Machines
+GET  /api/vm/list
+POST /api/vm/create
+DELETE /api/vm/<id>
+
+# Docker Containers
+GET  /api/docker/list
+POST /api/docker/create
+DELETE /api/docker/<id>
+
+# Kubernetes Databases
+GET    /api/database/list-kubernetes
+POST   /api/database/deploy-kubernetes
+GET    /api/database/details-kubernetes/<name>
+DELETE /api/database/delete-kubernetes/<name>
+```
+
+**Full Reference:** See [API-ENDPOINTS.md](docs/API-ENDPOINTS.md)
+
+---
+
+## 🚀 Service Management
+
+### Check Status
+```bash
 ssh max@192.168.10.25
 sudo systemctl status portail.service
+```
 
-# View logs
+### View Logs
+```bash
 sudo journalctl -u portail.service -f
-
-# Sync updates
-bash poc-bits/scripts/SYNC-TO-SERVER.sh
 ```
 
-## 🗂️ Legacy/Archived
-
-**Old Projects:** See [ARCHIVES/README.md](ARCHIVES/README.md)
-- `portail-web-OLD/` - Original v1 portal (archived)
-
-**Legacy Docs:** See `poc-bits/docs/ARCHIVED/`
-
-## 🔧 Troubleshooting
-
-### Service Issues
+### Deploy Changes
 ```bash
-# Check service status
+cd poc-bits
+bash scripts/SYNC-TO-SERVER.sh
+```
+
+### Restart Service
+```bash
+sudo systemctl restart portail.service
+```
+
+---
+
+## 🏗️ Infrastructure
+
+| Component | Location | Status |
+|-----------|----------|--------|
+| **Portal** | 192.168.10.25 (Debian 13) | ✅ Running |
+| **OpenStack** | 192.168.10.20 | ✅ Active |
+| **Kubernetes** | 192.168.10.50+ | ✅ Active |
+| **Docker** | Standalone | ✅ Ready |
+
+---
+
+## 🐛 Troubleshooting
+
+### Common Issues
+
+**Portal not accessible?**
+```bash
+curl http://192.168.10.25/
 sudo systemctl status portail.service
-
-# View recent errors
-sudo journalctl -u portail.service -n 100
-
-# Restart service
-sudo systemctl restart portail.service
-
-# Clear cache and restart
-cd /var/www/portail-unified
-find . -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null
-sudo systemctl restart portail.service
+sudo journalctl -u portail.service -n 50
 ```
 
-### API Issues
+**API returning errors?**
 ```bash
-# Test API
 curl http://192.168.10.25/api/vm/list
-
-# Check connectivity
-ssh ubuntu@192.168.30.176 "docker ps"
 ```
 
-## 🔐 Security Notes
+**Changes not taking effect?**
+```bash
+cd poc-bits
+bash scripts/SYNC-TO-SERVER.sh
+```
 
-Current setup is for development/testing. For production:
+**More help:** See [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+
+---
+
+## 📖 For Different Roles
+
+### 👨‍💼 Admin / DevOps
+→ [GETTING-STARTED.md](docs/GETTING-STARTED.md) - Service management
+→ [DEPLOYMENT.md](docs/DEPLOYMENT.md) - How to deploy
+→ [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) - Problem solving
+
+### 👨‍💻 Developer
+→ [ARCHITECTURE.md](docs/ARCHITECTURE.md) - System design
+→ [API-ENDPOINTS.md](docs/API-ENDPOINTS.md) - API reference
+→ Code in `poc-bits/portail/` - Direct development
+
+### 📚 New to Project?
+→ [GETTING-STARTED.md](docs/GETTING-STARTED.md) - Start here
+→ [ARCHITECTURE.md](docs/ARCHITECTURE.md) - Learn the system
+→ [API-ENDPOINTS.md](docs/API-ENDPOINTS.md) - Understand capabilities
+
+---
+
+## 🔒 Security Status
+
+⚠️ **Current Setup**: Development/Testing
+
+**For Production**:
 - [ ] Enable HTTPS with valid certificates
+- [ ] Implement authentication (JWT/OAuth2)
 - [ ] Change default passwords
-- [ ] Implement authentication
 - [ ] Configure firewall rules
 - [ ] Add audit logging
 - [ ] Use secrets management
 
-## 📝 Recent Changes
+---
 
-- **Documentation cleanup**: Removed 50+ redundant files, kept only essential docs
-- **ARCHIVED folder**: All historical docs organized and accessible
-- **Clean structure**: Minimal active documentation for easy navigation
+## 📞 Support
 
-## 🎯 Current Status
+1. **Check logs first**
+   ```bash
+   sudo journalctl -u portail.service -f
+   ```
 
-**Version:** 2.0 (Phase 3b - Kubernetes Database Provisioning)
-**Status:** ✅ Production Ready
-**Last Updated:** 19 November 2025
+2. **Read the docs**
+   - [GETTING-STARTED.md](docs/GETTING-STARTED.md)
+   - [TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+
+3. **Test connectivity**
+   ```bash
+   curl http://192.168.10.25/api/vm/list
+   ```
+
+4. **Check infrastructure**
+   ```bash
+   ping 192.168.10.20      # OpenStack
+   kubectl get nodes        # Kubernetes
+   docker ps               # Docker
+   ```
 
 ---
 
-**For active development, use:** `poc-bits/` directory
-**For legacy projects, see:** `ARCHIVES/` directory
+## 🎯 Next Steps
+
+- [ ] Deploy Phase 1-3 (see [DEPLOYMENT.md](docs/DEPLOYMENT.md))
+- [ ] Create test VM / Container / Database
+- [ ] Read [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [ ] Review [API-ENDPOINTS.md](docs/API-ENDPOINTS.md)
+- [ ] Set up monitoring & backups
+
+---
+
+## 📜 Legacy Projects
+
+Old v1 Portal: See [ARCHIVES/README.md](ARCHIVES/README.md)
+
+---
+
+**Active Development**: `poc-bits/` directory
+**Main Documentation**: `docs/` directory
+**Legacy Files**: `ARCHIVES/` directory

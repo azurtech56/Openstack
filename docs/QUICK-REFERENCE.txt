@@ -1,0 +1,125 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                   POC BITS v2.0 - Documentation Map                          ║
+║                          (21 November 2025)                                  ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+YOU ARE HERE: Openstack/docs/QUICK-REFERENCE.txt
+
+┌─ MAIN ENTRY POINT ────────────────────────────────────────────────────────┐
+│                                                                            │
+│  README.md - START HERE!                                                 │
+│     ↓                                                                      │
+│     Complete overview + links to all docs                                 │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ 5 MAIN ACTIVE DOCUMENTATION FILES ───────────────────────────────────────┐
+│                                                                            │
+│  GETTING-STARTED.md                                                      │
+│     └─ 5-minute quick start & common commands                            │
+│                                                                            │
+│  API-ENDPOINTS.md                                                        │
+│     └─ Complete API reference with examples                              │
+│                                                                            │
+│  ARCHITECTURE.md                                                         │
+│     └─ System design, components, data flows                             │
+│                                                                            │
+│  DEPLOYMENT.md                                                           │
+│     └─ How to deploy (all phases) + security                             │
+│                                                                            │
+│  TROUBLESHOOTING.md                                                      │
+│     └─ Common issues & solutions                                         │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ NAVIGATION & REFERENCE ──────────────────────────────────────────────────┐
+│                                                                            │
+│  INDEX.md - Complete documentation map & navigation                      │
+│     └─ Role-based quick start, topic search                              │
+│                                                                            │
+│  ARCHIVED/ - Historical documentation                                    │
+│     ├─ Phase1/, Phase2/, Phase3/ - Legacy docs                           │
+│     ├─ Deployment/ - Old deployment guides                               │
+│     ├─ guides/ - API & database guides                                   │
+│     └─ Scripts/ - Legacy deployment scripts                              │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ BY ROLE ────────────────────────────────────────────────────────────────┐
+│                                                                            │
+│  DEVELOPER                                                                 │
+│     → ARCHITECTURE.md (system design)                                     │
+│     → API-ENDPOINTS.md (all endpoints)                                    │
+│     → ../poc-bits/portail/ (source code)                                  │
+│                                                                            │
+│  SYSTEM ADMINISTRATOR                                                      │
+│     → GETTING-STARTED.md (quick tasks)                                    │
+│     → DEPLOYMENT.md (how to deploy)                                       │
+│     → TROUBLESHOOTING.md (fix problems)                                   │
+│                                                                            │
+│  NEW TO PROJECT                                                            │
+│     → README.md (overview)                                                │
+│     → GETTING-STARTED.md (quick start)                                    │
+│     → ARCHITECTURE.md (learn system)                                      │
+│                                                                            │
+│  RESEARCHER / STUDENT                                                      │
+│     → ARCHITECTURE.md (design & flow)                                     │
+│     → ARCHIVED/ (historical context)                                      │
+│     → ../poc-bits/ (source code)                                          │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ BY TASK ────────────────────────────────────────────────────────────────┐
+│                                                                            │
+│  Quick Start (5 min)          → GETTING-STARTED.md                        │
+│  Deploy System                → DEPLOYMENT.md                             │
+│  Understand Architecture      → ARCHITECTURE.md                           │
+│  Use API                      → API-ENDPOINTS.md                          │
+│  Fix Problem                  → TROUBLESHOOTING.md                        │
+│  Find Anything                → INDEX.md                                  │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ KEY INFORMATION ────────────────────────────────────────────────────────┐
+│                                                                            │
+│  Portal URL:           http://192.168.10.25                              │
+│  Portal OS:            Debian 13                                          │
+│  Version:              2.0 (Phase 3b)                                     │
+│  Status:               Production Ready                                   │
+│  Last Updated:         21 November 2025                                   │
+│                                                                            │
+│  Infrastructure:                                                          │
+│    • Portal Server:       192.168.10.25                                  │
+│    • OpenStack:           192.168.10.20                                  │
+│    • Kubernetes Cluster:  192.168.10.50+                                 │
+│    • Docker:              Standalone                                     │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ ADMIN QUICK COMMANDS ───────────────────────────────────────────────────┐
+│                                                                            │
+│  Check service status:                                                    │
+│    ssh max@192.168.10.25                                                 │
+│    sudo systemctl status portail.service                                  │
+│                                                                            │
+│  View logs:                                                               │
+│    sudo journalctl -u portail.service -f                                  │
+│                                                                            │
+│  Deploy changes:                                                          │
+│    cd poc-bits && bash scripts/SYNC-TO-SERVER.sh                          │
+│                                                                            │
+│  Restart service:                                                         │
+│    sudo systemctl restart portail.service                                 │
+│                                                                            │
+│  Test API:                                                                │
+│    curl http://192.168.10.25/api/vm/list                                 │
+│                                                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                                                                              ║
+║  START HERE: ../README.md                                                    ║
+║                                                                              ║
+║  For detailed info, see INDEX.md                                             ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝

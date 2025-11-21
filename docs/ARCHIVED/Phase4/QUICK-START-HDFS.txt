@@ -1,0 +1,159 @@
+================================================================================
+PHASE 4.1 - HDFS CLUSTER - QUICK START GUIDE
+================================================================================
+
+STATUS: Ready for Deployment
+DEPLOYMENT TIME: ~10 minutes
+COMMAND COUNT: 1 (copy-paste friendly)
+
+================================================================================
+STEP-BY-STEP INSTRUCTIONS
+================================================================================
+
+1. SSH to your Kubernetes master:
+   ssh max@192.168.10.25
+
+2. Copy-paste this entire command:
+
+────────────────────────────────────────────────────────────────────────────
+
+export KUBECONFIG=/var/www/portail-unified/.kube/config
+
+# Clean up old deployment
+echo "Cleaning up old deployment..."
+kubectl delete namespace big-data --ignore-not-found=true 2>/dev/null
+sleep 3
+
+# Deploy new HDFS cluster
+echo "Deploying HDFS cluster..."
+kubectl apply -f /var/www/portail-unified/poc-bits/kubernetes/manifests/hdfs-minimal.yaml
+sleep 5
+
+# Get NameNode pod name
+NAMENODE=$(kubectl get pods -n big-data -l app=hdfs-namenode -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
+echo "NameNode pod: $NAMENODE"
+
+# Wait for pods to start
+echo "Waiting for pods to start..."
+for i in {1..30}; do
+  READY=$(kubectl get pods -n big-data 2>/dev/null | grep "1/1" | wc -l)
+  echo "Ready pods: $READY/4"
+
+  if [ "$READY" -ge 4 ]; then
+    echo "✅ All pods ready!"
+    break
+  fi
+
+  sleep 2
+done
+
+# Create standard directories
+echo ""
+echo "Creating standard HDFS directories..."
+kubectl exec "$NAMENODE" -n big-data -- hadoop fs -mkdir -p /user/uploads 2>/dev/null || true
+kubectl exec "$NAMENODE" -n big-data -- hadoop fs -mkdir -p /user/results 2>/dev/null || true
+kubectl exec "$NAMENODE" -n big-data -- hadoop fs -mkdir -p /jobs 2>/dev/null || true
+kubectl exec "$NAMENODE" -n big-data -- hadoop fs -mkdir -p /spark-jobs 2>/dev/null || true
+
+echo "✅ Directories created"
+echo ""
+
+# Display cluster status
+echo "════════════════════════════════════════════════════════════════"
+echo "HDFS CLUSTER STATUS"
+echo "════════════════════════════════════════════════════════════════"
+echo ""
+
+echo "Pods:"
+kubectl get pods -n big-data -o wide
+echo ""
+
+echo "Services:"
+kubectl get svc -n big-data
+echo ""
+
+echo "HDFS Contents:"
+kubectl exec -it "$NAMENODE" -n big-data -- hadoop fs -ls /
+echo ""
+
+echo "════════════════════════════════════════════════════════════════"
+echo "DEPLOYMENT COMPLETE ✅"
+echo "════════════════════════════════════════════════════════════════"
+echo ""
+echo "Web UI:  http://<your-node-ip>:30070"
+echo "NameNode RPC: $NAMENODE:8020"
+echo ""
+
+────────────────────────────────────────────────────────────────────────────
+
+3. Wait for the script to complete (5-10 minutes)
+
+4. Verify deployment:
+   kubectl get pods -n big-data
+
+5. Access web UI:
+   http://192.168.10.<node-ip>:30070
+
+================================================================================
+WHAT GETS DEPLOYED
+================================================================================
+
+✅ 1 HDFS NameNode (master)
+✅ 3 HDFS DataNodes (workers)
+✅ Services for internal and external access
+✅ Standard HDFS directories:
+   - /user/uploads     (file upload location)
+   - /user/results     (job results)
+   - /jobs             (job working directories)
+   - /spark-jobs       (spark job files)
+
+================================================================================
+TESTING THE DEPLOYMENT
+================================================================================
+
+After deployment, test with:
+
+# Get NameNode pod
+NAMENODE=$(kubectl get pods -n big-data -l app=hdfs-namenode -o jsonpath='{.items[0].metadata.name}')
+
+# List HDFS files
+kubectl exec -it "$NAMENODE" -n big-data -- hadoop fs -ls /
+
+# Check cluster status
+kubectl exec -it "$NAMENODE" -n big-data -- hadoop dfsadmin -report
+
+# Upload test file
+kubectl exec "$NAMENODE" -n big-data -- bash -c 'echo "Hello HDFS" > /tmp/test.txt'
+kubectl exec "$NAMENODE" -n big-data -- hadoop fs -put /tmp/test.txt /user/uploads/test.txt
+
+# Verify upload
+kubectl exec -it "$NAMENODE" -n big-data -- hadoop fs -ls /user/uploads
+
+================================================================================
+TROUBLESHOOTING
+================================================================================
+
+If pods are stuck in Pending:
+  kubectl describe pod <pod-name> -n big-data
+
+If HDFS is not responding:
+  kubectl logs <namenode-pod> -n big-data
+
+If Web UI is not accessible:
+  kubectl port-forward -n big-data svc/hdfs-namenode 50070:50070
+  Then visit: http://localhost:50070
+
+================================================================================
+NEXT STEPS
+================================================================================
+
+Phase 4.2: Spark Job Submission API
+Phase 4.3: File Cleanup Service
+Phase 4.4: Web UI Integration
+
+For details, see:
+- docs/PHASE4-BIGDATA-PLAN.md
+- docs/PHASE4.1-DEPLOYMENT-SUMMARY.md
+- docs/PHASE4-HDFS-DEPLOYMENT.md
+
+================================================================================
