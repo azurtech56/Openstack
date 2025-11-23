@@ -642,7 +642,7 @@ async function cancelCurrentJob() {
     if (!confirm('Cancel this job?')) return;
 
     try {
-        const result = await apiClient.cancelJob(currentJobId);
+        await apiClient.cancelJob(currentJobId);
         notificationManager.success('Job cancelled');
         jobPoller.stopPolling(currentJobId);
         closeModal('jobDetailsModal');
@@ -716,7 +716,7 @@ async function viewJobLogs() {
     }
 }
 
-function updateJobStatus(status) {
+function updateJobStatus() {
     loadRecentJobs();
     updateCharts();
 }
@@ -746,7 +746,7 @@ async function browsePath() {
             if (!result.files || result.files.length === 0) {
                 table.innerHTML = '<tr><td colspan="5" class="empty-message">No files in this directory</td></tr>';
             } else {
-                table.innerHTML = result.files.map((file, idx) => `
+                table.innerHTML = result.files.map((file) => `
                     <tr>
                         <td>
                             <i class="file-icon ${getFileIcon(file.name)}"></i>
@@ -782,7 +782,7 @@ async function deleteFile(filePath) {
     if (!confirm(`Delete ${filePath}?`)) return;
 
     try {
-        const result = await apiClient.deleteFile(filePath);
+        await apiClient.deleteFile(filePath);
         notificationManager.success('File deleted');
         browsePath();
         logMessage(`File deleted: ${filePath}`, 'success');
@@ -895,12 +895,27 @@ async function updateCharts() {
 
         // Update jobs chart with real status counts
         if (charts.jobs && jobs && jobs.jobs) {
-            const completed = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'completed').length;
-            const running = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'running').length;
-            const failed = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'failed').length;
-            const pending = jobs.jobs.filter(j => normalizeJobStatus(j.status) === 'pending').length;
+            // Optimized: Single pass O(n) instead of O(4n)
+            const counts = {
+                completed: 0,
+                running: 0,
+                failed: 0,
+                pending: 0
+            };
 
-            charts.jobs.data.datasets[0].data = [completed, running, failed, pending];
+            jobs.jobs.forEach(job => {
+                const status = normalizeJobStatus(job.status);
+                if (counts.hasOwnProperty(status)) {
+                    counts[status]++;
+                }
+            });
+
+            charts.jobs.data.datasets[0].data = [
+                counts.completed,
+                counts.running,
+                counts.failed,
+                counts.pending
+            ];
             charts.jobs.update();
         }
     } catch (error) {
